@@ -1,38 +1,262 @@
-async function pushState() {
-  saveLocal();
-  render();
-  const { url, key } = getConfig();
-  const msgEl = document.getElementById("custMsg") || document.getElementById("barberMsg");
-  if (!url || !key) {
-    if (msgEl) msgEl.textContent = "تم الحفظ محلياً فقط (أدخل Publishable Key للمزامنة).";
-    return;
-  }
-  try {
-    const res = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}`, {
-      method: "PATCH",
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation"
-      },
-      body: JSON.stringify({ data: state })
-    });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const rows = await res.json();
-    if (!rows.length) {
-      await fetch(`${url}/rest/v1/queue_state`, {
-        method: "POST",
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          Prefer: "return=minimal"
-        },
-        body: JSON.stringify({ id: ROW_ID, data: state })
-      });
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karizma Erkek Kuaförü — طابور الحلاقة</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card-2: #0b1220;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #f59e0b;
+      --ok: #10b981; --danger: #ef4444; --border: rgba(255,255,255,0.12);
     }
-  } catch (e) {
-    if (msgEl) msgEl.textContent = "فشل الإرسال إلى Supabase: " + e.message;
-  }
-}
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: linear-gradient(180deg, #090d16, var(--bg)); color: var(--text); min-height: 100vh; padding: 16px; }
+    .app { max-width: 680px; margin: 0 auto; }
+    .topbar, .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .brand h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
+    .brand small { color: var(--muted); font-size: 0.82rem; }
+    button, input { border-radius: 10px; padding: 10px 12px; font-size: 0.95rem; }
+    button { background: var(--accent); color: #0f172a; font-weight: 700; cursor: pointer; border: none; touch-action: manipulation; }
+    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button.ok { background: var(--ok); color: #06281e; }
+    button.danger { background: var(--danger); color: #fff; }
+    input { background: var(--card-2); color: var(--text); width: 100%; border: 1px solid var(--border); }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 5px 10px; border-radius: 999px; background: rgba(16,185,129,0.14); color: #6ee7b7; margin-bottom: 12px; }
+    .status-pill.offline { background: rgba(245,158,11,0.16); color: #fcd34d; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .tab { padding: 12px; border-radius: 12px; background: var(--card); color: var(--muted); font-weight: 700; border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: transparent; }
+    .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
+    .stat { background: var(--card-2); border-radius: 12px; padding: 14px; border: 1px solid var(--border); }
+    .stat .num { font-size: 2rem; font-weight: 800; color: var(--accent); }
+    .stat .lbl { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card-2); border-radius: 10px; margin-top: 8px; border: 1px solid var(--border); }
+    .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .msg { margin-top: 10px; font-size: 0.9rem; color: #6ee7b7; min-height: 20px; }
+    .hidden { display: none !important; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Karizma Erkek Kuaförü</h1>
+        <small id="subTitle">متوسط الحلاقة: 20 دقيقة للزبون</small>
+      </div>
+      <button type="button" class="secondary" id="langBtn" onclick="toggleLang()">Türkçe</button>
+    </div>
+
+    <div id="connPill" class="status-pill offline">جاري التحقق من الاتصال...</div>
+
+    <div class="tabs">
+      <button type="button" class="tab active" id="tabCustomer" onclick="switchTab('customer')">حجز الدور / Sıra Al</button>
+      <button type="button" class="tab" id="tabBarber" onclick="switchTab('barber')">لوحة الحلاق / Berber</button>
+    </div>
+
+    <section id="customerView">
+      <div class="card">
+        <div class="hero-grid">
+          <div class="stat"><div class="num" id="currentNum">0</div><div class="lbl" id="lblCurrent">الرقم الحالي</div></div>
+          <div class="stat"><div class="num" id="estWait">0 د</div><div class="lbl" id="lblWait">الانتظار التقديري</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 id="bookTitle" style="margin:0 0 10px">احجز دورك الآن</h3>
+        <div class="stack">
+          <div>
+            <label id="lblName" for="custName">الاسم / Adınız</label>
+            <input id="custName" type="text" placeholder="مثال: أحمد" />
+          </div>
+          <button type="button" id="btnBook" onclick="requestTicket()">طلب رقم دور</button>
+        </div>
+        <div class="msg" id="custMsg"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="waitTitle" style="margin:0">قائمة الانتظار</h3>
+        <div id="customerQueueList"></div>
+      </div>
+    </section>
+
+    <section id="barberView" class="hidden">
+      <div class="card" id="pinCard">
+        <h3 style="margin:0 0 8px">قفل لوحة الحلاق (PIN)</h3>
+        <div class="stack">
+          <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل الرمز (الافتراضي 1234)" />
+          <button type="button" onclick="unlockBarber()">دخول</button>
+        </div>
+        <div class="msg" id="pinMsg"></div>
+      </div>
+
+      <div id="barberPanel" class="hidden">
+        <div class="card">
+          <h3 style="margin:0 0 10px">التحكم بالدور</h3>
+          <div class="actions">
+            <button type="button" class="ok" onclick="callNext()">استدعاء التالي (+1)</button>
+            <button type="button" class="danger" onclick="resetQueue()">تصفير اليوم</button>
+          </div>
+          <div class="msg" id="barberMsg"></div>
+        </div>
+
+        <div class="card"><h3 style="margin:0">الطلبات المعلقة</h3><div id="pendingList"></div></div>
+        <div class="card"><h3 style="margin:0">المنتظرون المؤكدون</h3><div id="barberQueueList"></div></div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px">ربط Supabase</h3>
+          <div class="stack">
+            <div><label>Project URL</label><input id="sbUrl" type="text" value="https://xdfsapltqdlhbxyhowbk.supabase.co" /></div>
+            <div><label>Publishable Key (sb_publishable_...)</label><input id="sbKey" type="text" placeholder="الصق المفتاح العام هنا" /></div>
+            <button type="button" class="secondary" onclick="saveConfig()">حفظ الاتصال</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ROW_ID = "karizma", AVG_MIN = 20, PIN_DEFAULT = "1234";
+    let lang = "ar", state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
+
+    function getConfig() {
+      return {
+        url: (localStorage.getItem("karizma_sb_url") || "https://xdfsapltqdlhbxyhowbk.supabase.co").trim().replace(/\/+$/, ""),
+        key: (localStorage.getItem("karizma_sb_key") || "").trim()
+      };
+    }
+    function saveConfig() {
+      localStorage.setItem("karizma_sb_url", document.getElementById("sbUrl").value.trim().replace(/\/+$/, ""));
+      localStorage.setItem("karizma_sb_key", document.getElementById("sbKey").value.trim());
+      document.getElementById("barberMsg").textContent = "تم حفظ إعدادات الربط.";
+      pullState();
+    }
+    function loadLocal() {
+      try { const r = localStorage.getItem("karizma_state_fallback"); if (r) state = { ...state, ...JSON.parse(r) }; } catch (_) {}
+    }
+    function saveLocal() { localStorage.setItem("karizma_state_fallback", JSON.stringify(state)); }
+
+    async function pullState() {
+      const { url, key } = getConfig(), pill = document.getElementById("connPill");
+      if (!url || !key) {
+        pill.textContent = lang === "ar" ? "وضع محلي (أدخل Publishable Key)" : "Yerel mod";
+        pill.classList.add("offline"); render(); return;
+      }
+      try {
+        const res = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}&select=data`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` }
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rows = await res.json();
+        if (rows?.[0]?.data) { state = { current: 0, lastIssued: 0, waiting: [], pending: [], ...rows[0].data }; saveLocal(); }
+        pill.textContent = lang === "ar" ? "متصل بـ Supabase (مباشر)" : "Supabase bağlı";
+        pill.classList.remove("offline");
+      } catch (_) {
+        pill.textContent = lang === "ar" ? "وضع احتياطي" : "Yedek mod";
+        pill.classList.add("offline");
+      }
+      render();
+    }
+
+    async function pushState() {
+      saveLocal(); render();
+      const { url, key } = getConfig();
+      const msgEl = document.getElementById("custMsg") || document.getElementById("barberMsg");
+      if (!url || !key) {
+        if (msgEl) msgEl.textContent = "تم الحفظ محلياً فقط (أدخل Publishable Key للمزامنة).";
+        return;
+      }
+      try {
+        const res = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}`, {
+          method: "PATCH",
+          headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ data: state })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rows = await res.json();
+        if (!rows.length) {
+          await fetch(`${url}/rest/v1/queue_state`, {
+            method: "POST",
+            headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+            body: JSON.stringify({ id: ROW_ID, data: state })
+          });
+        }
+      } catch (e) {
+        if (msgEl) msgEl.textContent = "فشل الإرسال إلى Supabase: " + e.message;
+      }
+    }
+
+    function requestTicket() {
+      const inp = document.getElementById("custName"), name = inp.value.trim();
+      if (!name) return;
+      state.pending.push({ id: Date.now(), name });
+      inp.value = "";
+      document.getElementById("custMsg").textContent = lang === "ar" ? "تم إرسال طلبك، بانتظار موافقة الحلاق." : "İsteğiniz gönderildi.";
+      pushState();
+    }
+    function approvePending(id) {
+      const i = state.pending.findIndex(p => p.id === id);
+      if (i === -1) return;
+      const item = state.pending.splice(i, 1)[0];
+      state.lastIssued = (state.lastIssued || 0) + 1;
+      state.waiting.push({ ticket: state.lastIssued, name: item.name });
+      pushState();
+    }
+    function rejectPending(id) { state.pending = state.pending.filter(p => p.id !== id); pushState(); }
+    function callNext() { state.current = state.waiting.length ? state.waiting.shift().ticket : (state.current || 0) + 1; pushState(); }
+    function resetQueue() { state = { current: 0, lastIssued: 0, waiting: [], pending: [] }; pushState(); }
+
+    function switchTab(tab) {
+      const isCust = tab === "customer";
+      document.getElementById("customerView").classList.toggle("hidden", !isCust);
+      document.getElementById("barberView").classList.toggle("hidden", isCust);
+      document.getElementById("tabCustomer").classList.toggle("active", isCust);
+      document.getElementById("tabBarber").classList.toggle("active", !isCust);
+    }
+    function unlockBarber() {
+      if (document.getElementById("pinInput").value.trim() === PIN_DEFAULT) {
+        document.getElementById("pinCard").classList.add("hidden");
+        document.getElementById("barberPanel").classList.remove("hidden");
+        const cfg = getConfig();
+        document.getElementById("sbUrl").value = cfg.url;
+        document.getElementById("sbKey").value = cfg.key;
+      } else {
+        document.getElementById("pinMsg").textContent = "الرمز غير صحيح (الافتراضي 1234).";
+      }
+    }
+    function toggleLang() {
+      lang = lang === "ar" ? "tr" : "ar";
+      document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.getElementById("langBtn").textContent = lang === "ar" ? "Türkçe" : "العربية";
+      document.getElementById("subTitle").textContent = lang === "ar" ? "متوسط الحلاقة: 20 دقيقة للزبون" : "Ortalama tıraş: 20 dakika";
+      document.getElementById("lblCurrent").textContent = lang === "ar" ? "الرقم الحالي" : "Şu anki sıra";
+      document.getElementById("lblWait").textContent = lang === "ar" ? "الانتظار التقديري" : "Tahmini bekleme";
+      document.getElementById("bookTitle").textContent = lang === "ar" ? "احجز دورك الآن" : "Sıra al";
+      document.getElementById("btnBook").textContent = lang === "ar" ? "طلب رقم دور" : "Sıra iste";
+      document.getElementById("waitTitle").textContent = lang === "ar" ? "قائمة الانتظار" : "Bekleyenler";
+      render();
+    }
+    function render() {
+      const waiting = state.waiting || [], pending = state.pending || [];
+      document.getElementById("currentNum").textContent = state.current || 0;
+      const mins = waiting.length * AVG_MIN;
+      document.getElementById("estWait").textContent = lang === "ar" ? `${mins} د` : `${mins} dk`;
+      document.getElementById("customerQueueList").innerHTML = waiting.length
+        ? waiting.map(w => `<div class="row"><strong>#${w.ticket}</strong><span>${w.name}</span></div>`).join("")
+        : `<div class="row"><span>${lang === "ar" ? "لا يوجد منتظرون حالياً" : "Bekleyen yok"}</span></div>`;
+      document.getElementById("pendingList").innerHTML = pending.length
+        ? pending.map(p => `<div class="row"><span>${p.name}</span><div class="actions"><button type="button" class="ok" onclick="approvePending(${p.id})">موافقة</button><button type="button" class="danger" onclick="rejectPending(${p.id})">رفض</button></div></div>`).join("")
+        : `<div class="row"><span>لا توجد طلبات معلقة</span></div>`;
+      document.getElementById("barberQueueList").innerHTML = waiting.length
+        ? waiting.map(w => `<div class="row"><strong>#${w.ticket}</strong><span>${w.name}</span></div>`).join("")
+        : `<div class="row"><span>القائمة فارغة</span></div>`;
+    }
+    loadLocal(); render(); pullState(); setInterval(pullState, 3000);
+  </script>
+</body>
+</html>
