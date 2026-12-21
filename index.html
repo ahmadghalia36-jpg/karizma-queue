@@ -125,12 +125,16 @@
     const ROW_ID = "karizma", AVG_MIN = 20, PIN_DEFAULT = "7931";
     let lang = "ar", state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
 
-    function getConfig() {
+    function sanitizeKey(raw) {
+  return (raw || "").replace(/[^\x20-\x7E]/g, "").trim();
+}
+
+function getConfig() {
   const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
-  const DEFAULT_KEY = "sb_publishable_المفتاح_الحقيقي_هنا";
+  const DEFAULT_KEY = sanitizeKey("sb_publishable_المفتاح_الحقيقي_هنا");
   return {
     url: (localStorage.getItem("karizma_sb_url") || DEFAULT_URL).trim().replace(/\/+$/, ""),
-    key: (localStorage.getItem("karizma_sb_key") || DEFAULT_KEY).trim()
+    key: sanitizeKey(localStorage.getItem("karizma_sb_key")) || DEFAULT_KEY
   };
 }
     function saveConfig() {
