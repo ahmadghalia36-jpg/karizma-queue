@@ -27,6 +27,11 @@
     .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
     .item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--bdr);border-radius:10px;padding:10px;margin-top:8px}
     .msg{min-height:18px;font-size:.88rem;color:#93c5fd;margin-top:6px;word-break:break-word}
+    .turn-banner{border-radius:14px;padding:14px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:#ecfdf5;margin-bottom:12px}
+    .turn-banner.wait{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.13);color:#fef3c7}
+    .turn-banner.ready{border-color:rgba(16,185,129,.75);background:rgba(16,185,129,.24);color:#d1fae5;box-shadow:0 0 0 1px rgba(16,185,129,.25)}
+    .turn-title{font-weight:800;font-size:1.05rem;margin-bottom:4px}
+    .turn-sub{font-size:.9rem;opacity:.95}
     .hide{display:none}
   </style>
 </head>
@@ -51,6 +56,16 @@
     </div>
 
     <main id="clientView">
+      <div id="myTurnBanner" class="turn-banner wait hide">
+        <div class="row" style="align-items:flex-start">
+          <div style="flex:1;min-width:200px">
+            <div class="turn-title" id="myTurnTitle"></div>
+            <div class="turn-sub" id="myTurnSub"></div>
+          </div>
+          <button type="button" class="ghost" id="clearTurnBtn" style="width:auto;padding:6px 10px;font-size:.82rem">إخفاء</button>
+        </div>
+      </div>
+
       <div class="card grid2">
         <div class="stat"><div class="num" id="curNum">0</div><div id="lblCur">الدور الحالي</div></div>
         <div class="stat"><div class="num" id="waitMin">0 د</div><div id="lblWait">الانتظار</div></div>
@@ -99,6 +114,9 @@
 
       let lang = "ar";
       let soundOn = true;
+      let audioCtx = null;
+      let lastNotifiedTurn = 0;
+      let lastStepAlertKey = "";
       let state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
       const $ = (id) => document.getElementById(id);
 
@@ -122,21 +140,61 @@
 
       window.addEventListener("error", (e) => setBadge("JS: " + e.message, false));
 
-      function beep(high = false) {
-        if (!soundOn) return;
+      function unlockAudio() {
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          const ctx = new AC();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.frequency.value = high ? 920 : 620;
-          gain.gain.value = 0.08;
-          osc.connect(gain); gain.connect(ctx.destination);
-          osc.start();
-          setTimeout(() => { osc.stop(); ctx.close(); }, 220);
-          if (navigator.vibrate) navigator.vibrate(high ? [160, 80, 160] : [90]);
+          if (!AC) return null;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playToneSequence(notes, type, vib) {
+        if (!soundOn) return;
+        const ctx = unlockAudio();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + 0.02;
+          notes.forEach(([freq, offset, dur, vol]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now + offset);
+            gain.gain.setValueAtTime(0.0001, now + offset);
+            gain.gain.exponentialRampToValueAtTime(vol, now + offset + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + dur + 0.03);
+          });
+          if (navigator.vibrate && vib) navigator.vibrate(vib);
         } catch (_) {}
+      }
+
+      function beep(kind = "req") {
+        if (kind === "turn") {
+          // صوت وصول الدور: جرس ثلاثي صاعد واضح
+          playToneSequence([
+            [659.25, 0.00, 0.22, 0.16],
+            [880.00, 0.18, 0.22, 0.18],
+            [1174.66, 0.36, 0.38, 0.20]
+          ], "triangle", [240, 90, 240, 90, 300]);
+        } else if (kind === "step") {
+          // صوت تقدم الدور خطوة أمام الزبون: نغمتان هادئتان نازلتان/مختلفان عن وصول الدور
+          playToneSequence([
+            [523.25, 0.00, 0.14, 0.11],
+            [392.00, 0.16, 0.18, 0.11]
+          ], "sine", [90]);
+        } else {
+          // صوت إرسال طلب/تأكيد
+          playToneSequence([
+            [587.33, 0.00, 0.12, 0.09]
+          ], "sine", [60]);
+        }
       }
 
       function saveLocal() {
@@ -149,14 +207,83 @@
         } catch (_) {}
       }
 
+      function renderTurnBanner() {
+        const banner = $("myTurnBanner");
+        const title = $("myTurnTitle");
+        const sub = $("myTurnSub");
+        const clearBtn = $("clearTurnBtn");
+        if (!banner || !title || !sub) return;
+
+        const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
+        const myReqId = String(localStorage.getItem("kz_my_req_id") || "");
+        const myName = localStorage.getItem("kz_my_name") || "";
+        const current = Number(state.current || 0);
+        const waiting = state.waiting || [];
+        const pending = state.pending || [];
+
+        clearBtn.textContent = lang === "ar" ? "إخفاء" : "Gizle";
+
+        if (myTicket > 0 && current >= myTicket) {
+          banner.className = "turn-banner ready";
+          title.textContent = lang === "ar"
+            ? `🎉 دورك جاهز الآن! (#${myTicket})`
+            : `🎉 Sıranız geldi! (#${myTicket})`;
+          sub.textContent = lang === "ar"
+            ? `صار دورك${myName ? " يا " + myName : ""}، تفضّل على الكرسي.`
+            : `Sıranız hazır${myName ? " " + myName : ""}, koltuğa geçebilirsiniz.`;
+
+          if (lastNotifiedTurn !== myTicket) {
+            lastNotifiedTurn = myTicket;
+            beep("turn");
+          }
+          return;
+        }
+
+        if (myTicket > 0) {
+          const pos = waiting.findIndex((w) => Number(w.ticket) === myTicket);
+          const ahead = pos >= 0 ? pos : Math.max(0, myTicket - current - 1);
+          banner.className = "turn-banner wait";
+          title.textContent = lang === "ar"
+            ? `✅ تمت الموافقة على دورك (#${myTicket})`
+            : `✅ Sıranız onaylandı (#${myTicket})`;
+          sub.textContent = lang === "ar"
+            ? `الدور الحالي #${current} — أمامك ${ahead} أشخاص (حوالي ${ahead * AVG_MIN} د).`
+            : `Şu an #${current} — Önünüzde ${ahead} kişi (~${ahead * AVG_MIN} dk).`;
+
+          const stepKey = `${myTicket}:${current}:${ahead}`;
+          if (current > 0 && lastStepAlertKey && lastStepAlertKey !== stepKey) {
+            const prevParts = lastStepAlertKey.split(":");
+            const prevCurrent = Number(prevParts[1] || 0);
+            if (current > prevCurrent) beep("step");
+          }
+          lastStepAlertKey = stepKey;
+          return;
+        }
+
+        if (myReqId && pending.some((p) => String(p.id) === myReqId)) {
+          banner.className = "turn-banner wait";
+          title.textContent = lang === "ar" ? "⏳ طلبك قيد المراجعة" : "⏳ İsteğiniz inceleniyor";
+          sub.textContent = lang === "ar"
+            ? "بانتظار موافقة الحلاق لتأكيد رقم دورك."
+            : "Berberin sıranızı onaylaması bekleniyor.";
+          return;
+        }
+
+        banner.className = "turn-banner wait hide";
+      }
+
       function render() {
         $("curNum").textContent = state.current || 0;
         const mins = (state.waiting || []).length * AVG_MIN;
         $("waitMin").textContent = lang === "ar" ? `${mins} د` : `${mins} dk`;
         $("sndBtn").textContent = soundOn ? "🔔" : "🔇";
 
+        const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
         const listHtml = (state.waiting || []).length
-          ? state.waiting.map((w) => `<div class="item"><strong>#${w.ticket}</strong><span>${w.name}</span></div>`).join("")
+          ? state.waiting.map((w) => {
+              const mine = myTicket > 0 && Number(w.ticket) === myTicket;
+              return `<div class="item" style="${mine ? "border-color:#10b981" : ""}"><strong>#${w.ticket}</strong><span>${w.name}${mine ? (lang === "ar" ? " (دورك)" : " (Siz)") : ""}</span></div>`;
+            }).join("")
           : `<div class="item"><span>${lang === "ar" ? "لا يوجد منتظرون" : "Bekleyen yok"}</span></div>`;
 
         $("clientList").innerHTML = listHtml;
@@ -172,6 +299,8 @@
                 </div>
               </div>`).join("")
           : `<div class="item"><span>لا توجد طلبات</span></div>`;
+
+        renderTurnBanner();
       }
 
       async function pullRemote() {
@@ -226,7 +355,21 @@
         loadLocal();
         render();
 
-        $("sndBtn").onclick = () => { soundOn = !soundOn; beep(false); render(); };
+        document.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+
+        $("clearTurnBtn").onclick = () => {
+          localStorage.removeItem("kz_my_ticket");
+          localStorage.removeItem("kz_my_req_id");
+          localStorage.removeItem("kz_my_name");
+          lastNotifiedTurn = 0;
+          lastStepAlertKey = "";
+          renderTurnBanner();
+        };
+        $("sndBtn").onclick = () => {
+          soundOn = !soundOn;
+          if (soundOn) beep("req");
+          render();
+        };
         $("langBtn").onclick = () => {
           lang = lang === "ar" ? "tr" : "ar";
           document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -261,10 +404,18 @@
         $("bookBtn").onclick = () => {
           const name = $("nameInp").value.trim();
           if (!name) return;
-          state.pending.push({ id: Date.now(), name });
+          const reqId = Date.now();
+          state.pending.push({ id: reqId, name });
+          localStorage.setItem("kz_my_req_id", String(reqId));
+          localStorage.setItem("kz_my_name", name);
+          localStorage.removeItem("kz_my_ticket");
+          lastNotifiedTurn = 0;
+          lastStepAlertKey = "";
           $("nameInp").value = "";
-          $("clientMsg").textContent = "تم إرسال الطلب";
-          beep(false);
+          $("clientMsg").textContent = lang === "ar"
+            ? "تم إرسال طلبك، بانتظار موافقة الحلاق."
+            : "İsteğiniz gönderildi, onay bekleniyor.";
+          beep("req");
           pushRemote("clientMsg");
         };
         $("pendingList").onclick = (e) => {
@@ -276,7 +427,9 @@
               const item = state.pending.splice(idx, 1)[0];
               state.lastIssued = (state.lastIssued || 0) + 1;
               state.waiting.push({ ticket: state.lastIssued, name: item.name });
-              localStorage.setItem("kz_my_ticket", String(state.lastIssued));
+              if (String(localStorage.getItem("kz_my_req_id") || "") === String(item.id)) {
+                localStorage.setItem("kz_my_ticket", String(state.lastIssued));
+              }
               pushRemote("barberMsg");
             }
           }
@@ -286,13 +439,21 @@
           }
         };
         $("nextBtn").onclick = () => {
-          state.current = state.waiting.length ? state.waiting.shift().ticket : (state.current || 0) + 1;
+          const prevCurrent = Number(state.current || 0);
+          state.current = state.waiting.length ? state.waiting.shift().ticket : prevCurrent + 1;
           const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
-          if (myTicket && state.current === myTicket) beep(true);
+          if (myTicket > 0 && state.current >= myTicket && lastNotifiedTurn !== myTicket) {
+            lastNotifiedTurn = myTicket;
+            beep("turn");
+          } else if (myTicket > 0 && state.current < myTicket && state.current > prevCurrent) {
+            beep("step");
+          }
           pushRemote("barberMsg");
         };
         $("resetBtn").onclick = () => {
           state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
+          lastNotifiedTurn = 0;
+          lastStepAlertKey = "";
           pushRemote("barberMsg");
         };
         $("saveSbBtn").onclick = () => {
