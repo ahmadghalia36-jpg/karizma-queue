@@ -32,6 +32,7 @@
     .turn-banner{border-radius:14px;padding:14px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:#ecfdf5;margin-bottom:12px;overflow-wrap:anywhere}
     .turn-banner.wait{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.13);color:#fef3c7}
     .turn-banner.ready{border-color:rgba(16,185,129,.75);background:rgba(16,185,129,.24);color:#d1fae5;box-shadow:0 0 0 1px rgba(16,185,129,.25)}
+    .turn-banner.near{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.16);color:#e0f2fe}
     .turn-title{font-weight:800;font-size:1.05rem;margin-bottom:5px;line-height:1.4;unicode-bidi:plaintext}
     .turn-sub{font-size:.92rem;line-height:1.5;opacity:.96;unicode-bidi:plaintext}
     .hide{display:none !important}
@@ -46,6 +47,7 @@
           <span id="connBadge" class="badge">وضع محلي</span>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
+          <button type="button" class="ghost" id="locBtn" style="width:auto">📍</button>
           <button type="button" class="ghost" id="sndBtn" style="width:auto">🔔</button>
           <button type="button" class="ghost" id="langBtn" style="width:auto">TR</button>
         </div>
@@ -54,10 +56,15 @@
 
     <div class="tabs">
       <button type="button" id="tabClient">الزبون</button>
-      <button type="button" class="ghost" id="tabBarber">الحلاق (7931)</button>
+      <button type="button" class="ghost" id="tabBarber">الحلاق</button>
     </div>
 
     <main id="clientView">
+      <div id="nearBanner" class="turn-banner near hide">
+        <div class="turn-title" id="nearTitle"></div>
+        <div class="turn-sub" id="nearSub"></div>
+      </div>
+
       <div id="myTurnBanner" class="turn-banner wait hide">
         <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
           <div style="flex:1;min-width:0">
@@ -85,7 +92,7 @@
 
     <main id="barberView" class="hide">
       <div class="card" id="pinCard">
-        <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN: 7931" />
+        <input id="pinInp" type="password" inputmode="numeric" autocomplete="off" />
         <button type="button" id="pinBtn">دخول</button>
         <div class="msg" id="pinMsg"></div>
       </div>
@@ -114,11 +121,17 @@
       const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
       const DEFAULT_KEY = "sb_publishable_DNkcuZB3RYQxJn9uHy7lig_IGZa9fK4";
 
+      const SHOP_LAT = 37.1591;
+      const SHOP_LNG = 38.7969;
+      const NEAR_RADIUS_M = 300;
+
       let lang = "ar";
       let soundOn = true;
       let audioCtx = null;
       let lastNotifiedTurn = 0;
       let lastStepAlertKey = "";
+      let nearAlerted = false;
+      let watchId = null;
       let state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
       const $ = (id) => document.getElementById(id);
 
@@ -149,9 +162,7 @@
           if (!audioCtx) audioCtx = new AC();
           if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
           return audioCtx;
-        } catch (_) {
-          return null;
-        }
+        } catch (_) { return null; }
       }
 
       function playToneSequence(notes, type, vib) {
@@ -179,21 +190,55 @@
 
       function beep(kind = "req") {
         if (kind === "turn") {
-          playToneSequence([
-            [659.25, 0.00, 0.22, 0.16],
-            [880.00, 0.18, 0.22, 0.18],
-            [1174.66, 0.36, 0.38, 0.20]
-          ], "triangle", [240, 90, 240, 90, 300]);
+          playToneSequence([[659.25,0,0.22,0.16],[880,0.18,0.22,0.18],[1174.66,0.36,0.38,0.2]], "triangle", [240,90,240,90,300]);
         } else if (kind === "step") {
-          playToneSequence([
-            [523.25, 0.00, 0.14, 0.11],
-            [392.00, 0.16, 0.18, 0.11]
-          ], "sine", [90]);
+          playToneSequence([[523.25,0,0.14,0.11],[392,0.16,0.18,0.11]], "sine", [90]);
+        } else if (kind === "near") {
+          playToneSequence([[740,0,0.14,0.12],[987.77,0.16,0.2,0.13]], "sine", [120,60,120]);
         } else {
-          playToneSequence([
-            [587.33, 0.00, 0.12, 0.09]
-          ], "sine", [60]);
+          playToneSequence([[587.33,0,0.12,0.09]], "sine", [60]);
         }
+      }
+
+      function distanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function startProximityWatch() {
+        if (!("geolocation" in navigator)) {
+          $("clientMsg").textContent = lang === "ar" ? "المتصفح لا يدعم تحديد الموقع." : "Konum desteklenmiyor.";
+          return;
+        }
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const dist = Math.round(distanceMeters(pos.coords.latitude, pos.coords.longitude, SHOP_LAT, SHOP_LNG));
+            const banner = $("nearBanner");
+            if (dist <= NEAR_RADIUS_M) {
+              banner.classList.remove("hide");
+              $("nearTitle").textContent = lang === "ar" ? "📍 أنت قريب من المحل!" : "📍 Dükkanın yanındasınız!";
+              $("nearSub").textContent = lang === "ar"
+                ? `المسافة التقريبية ${dist} متر — جهّز حالك لدورك.`
+                : `Yaklaşık ${dist} m — Sıranız için hazır olun.`;
+              if (!nearAlerted) {
+                nearAlerted = true;
+                beep("near");
+              }
+            } else {
+              nearAlerted = false;
+              banner.classList.add("hide");
+            }
+          },
+          () => {
+            $("clientMsg").textContent = lang === "ar" ? "لم يتم تفعيل إذن الموقع." : "Konum izni verilmedi.";
+          },
+          { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+        );
       }
 
       function saveLocal() {
@@ -207,10 +252,7 @@
       }
 
       function renderTurnBanner() {
-        const banner = $("myTurnBanner");
-        const title = $("myTurnTitle");
-        const sub = $("myTurnSub");
-        const clearBtn = $("clearTurnBtn");
+        const banner = $("myTurnBanner"), title = $("myTurnTitle"), sub = $("myTurnSub"), clearBtn = $("clearTurnBtn");
         if (!banner || !title || !sub) return;
 
         const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
@@ -224,17 +266,11 @@
 
         if (myTicket > 0 && current >= myTicket) {
           banner.className = "turn-banner ready";
-          title.textContent = lang === "ar"
-            ? `🎉 دورك جاهز الآن (#${myTicket})`
-            : `🎉 Sıranız geldi (#${myTicket})`;
+          title.textContent = lang === "ar" ? `🎉 دورك جاهز الآن (#${myTicket})` : `🎉 Sıranız geldi (#${myTicket})`;
           sub.textContent = lang === "ar"
             ? `صار دورك${myName ? " يا " + myName : ""}، تفضّل على الكرسي.`
             : `Sıranız hazır${myName ? " " + myName : ""}, koltuğa geçin.`;
-
-          if (lastNotifiedTurn !== myTicket) {
-            lastNotifiedTurn = myTicket;
-            beep("turn");
-          }
+          if (lastNotifiedTurn !== myTicket) { lastNotifiedTurn = myTicket; beep("turn"); }
           return;
         }
 
@@ -242,9 +278,7 @@
           const pos = waiting.findIndex((w) => Number(w.ticket) === myTicket);
           const ahead = pos >= 0 ? pos : Math.max(0, myTicket - current - 1);
           banner.className = "turn-banner wait";
-          title.textContent = lang === "ar"
-            ? `✅ تمت الموافقة على دورك (#${myTicket})`
-            : `✅ Sıranız onaylandı (#${myTicket})`;
+          title.textContent = lang === "ar" ? `✅ تمت الموافقة على دورك (#${myTicket})` : `✅ Sıranız onaylandı (#${myTicket})`;
           sub.textContent = lang === "ar"
             ? `الدور الحالي #${current} — أمامك ${ahead} أشخاص (~${ahead * AVG_MIN} د).`
             : `Şu an #${current} — Önünüzde ${ahead} kişi (~${ahead * AVG_MIN} dk).`;
@@ -261,9 +295,7 @@
         if (myReqId && pending.some((p) => String(p.id) === myReqId)) {
           banner.className = "turn-banner wait";
           title.textContent = lang === "ar" ? "⏳ طلبك قيد المراجعة" : "⏳ İsteğiniz inceleniyor";
-          sub.textContent = lang === "ar"
-            ? "بانتظار موافقة الحلاق لتأكيد رقم دورك."
-            : "Berberin sıranızı onaylaması bekleniyor.";
+          sub.textContent = lang === "ar" ? "بانتظار موافقة الحلاق لتأكيد رقم دورك." : "Berberin sıranızı onaylaması bekleniyor.";
           return;
         }
 
@@ -305,9 +337,7 @@
         const { url, key } = getCfg();
         if (!url || !key) return;
         try {
-          const r = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}&select=data`, {
-            headers: headersFor(key)
-          });
+          const r = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}&select=data`, { headers: headersFor(key) });
           if (!r.ok) throw new Error("HTTP " + r.status);
           const rows = await r.json();
           if (rows && rows[0] && rows[0].data) {
@@ -354,24 +384,18 @@
         render();
 
         document.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
-        document.addEventListener("visibilitychange", () => {
-          if (!document.hidden) pullRemote();
-        });
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) pullRemote(); });
         window.addEventListener("pageshow", pullRemote);
 
+        $("locBtn").onclick = startProximityWatch;
         $("clearTurnBtn").onclick = () => {
           localStorage.removeItem("kz_my_ticket");
           localStorage.removeItem("kz_my_req_id");
           localStorage.removeItem("kz_my_name");
-          lastNotifiedTurn = 0;
-          lastStepAlertKey = "";
+          lastNotifiedTurn = 0; lastStepAlertKey = "";
           renderTurnBanner();
         };
-        $("sndBtn").onclick = () => {
-          soundOn = !soundOn;
-          if (soundOn) beep("req");
-          render();
-        };
+        $("sndBtn").onclick = () => { soundOn = !soundOn; if (soundOn) beep("req"); render(); };
         $("langBtn").onclick = () => {
           lang = lang === "ar" ? "tr" : "ar";
           document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -381,24 +405,17 @@
           render();
         };
         $("tabClient").onclick = () => {
-          $("clientView").classList.remove("hide");
-          $("barberView").classList.add("hide");
-          $("tabClient").classList.remove("ghost");
-          $("tabBarber").classList.add("ghost");
+          $("clientView").classList.remove("hide"); $("barberView").classList.add("hide");
+          $("tabClient").classList.remove("ghost"); $("tabBarber").classList.add("ghost");
         };
         $("tabBarber").onclick = () => {
-          $("clientView").classList.add("hide");
-          $("barberView").classList.remove("hide");
-          $("tabBarber").classList.remove("ghost");
-          $("tabClient").classList.add("ghost");
-          const cfg = getCfg();
-          $("sbUrlInp").value = cfg.url;
-          $("sbKeyInp").value = cfg.key;
+          $("clientView").classList.add("hide"); $("barberView").classList.remove("hide");
+          $("tabBarber").classList.remove("ghost"); $("tabClient").classList.add("ghost");
+          const cfg = getCfg(); $("sbUrlInp").value = cfg.url; $("sbKeyInp").value = cfg.key;
         };
         $("pinBtn").onclick = () => {
           if ($("pinInp").value.trim() === PIN) {
-            $("pinCard").classList.add("hide");
-            $("barberControls").classList.remove("hide");
+            $("pinCard").classList.add("hide"); $("barberControls").classList.remove("hide");
           } else {
             $("pinMsg").textContent = "PIN غير صحيح";
           }
@@ -411,12 +428,9 @@
           localStorage.setItem("kz_my_req_id", String(reqId));
           localStorage.setItem("kz_my_name", name);
           localStorage.removeItem("kz_my_ticket");
-          lastNotifiedTurn = 0;
-          lastStepAlertKey = "";
+          lastNotifiedTurn = 0; lastStepAlertKey = "";
           $("nameInp").value = "";
-          $("clientMsg").textContent = lang === "ar"
-            ? "تم إرسال طلبك، بانتظار موافقة الحلاق."
-            : "İsteğiniz gönderildi, onay bekleniyor.";
+          $("clientMsg").textContent = lang === "ar" ? "تم إرسال طلبك، بانتظار موافقة الحلاق." : "İsteğiniz gönderildi, onay bekleniyor.";
           beep("req");
           pushRemote("clientMsg");
         };
@@ -445,8 +459,7 @@
           state.current = state.waiting.length ? state.waiting.shift().ticket : prevCurrent + 1;
           const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
           if (myTicket > 0 && state.current >= myTicket && lastNotifiedTurn !== myTicket) {
-            lastNotifiedTurn = myTicket;
-            beep("turn");
+            lastNotifiedTurn = myTicket; beep("turn");
           } else if (myTicket > 0 && state.current < myTicket && state.current > prevCurrent) {
             beep("step");
           }
@@ -454,8 +467,7 @@
         };
         $("resetBtn").onclick = () => {
           state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
-          lastNotifiedTurn = 0;
-          lastStepAlertKey = "";
+          lastNotifiedTurn = 0; lastStepAlertKey = "";
           pushRemote("barberMsg");
         };
         $("saveSbBtn").onclick = () => {
@@ -469,11 +481,8 @@
         setInterval(pullRemote, 4000);
       }
 
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", init);
-      } else {
-        init();
-      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+      else init();
     })();
   </script>
 </body>
