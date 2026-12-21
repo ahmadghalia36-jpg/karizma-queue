@@ -6,7 +6,7 @@
   <title>Karizma Erkek Kuaförü</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f172a'/%3E%3Ctext x='90' y='118' text-anchor='middle' font-size='88' font-family='Arial,sans-serif' font-weight='700' fill='%23f59e0b'%3EK%3C/text%3E%3C/svg%3E" />
   <style>
     :root{--bg:#0b1220;--card:#152033;--card2:#0f172a;--txt:#f8fafc;--mut:#94a3b8;--acc:#f59e0b;--ok:#10b981;--bad:#ef4444;--bdr:rgba(255,255,255,.12)}
     *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic","Noto Sans Arabic",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -91,6 +91,19 @@
         <div class="stat"><div class="num" id="waitMin">0 د</div><div id="lblWait">الانتظار</div></div>
       </div>
 
+      <div class="card" id="subBoxCard">
+        <div class="row" style="margin-bottom:8px">
+          <strong id="lblSubBox">اشتراك الولاء (4+1 مجانية)</strong>
+          <span class="badge" id="subStatusBadge">غير مشترك</span>
+        </div>
+        <input id="subCodeInp" type="text" placeholder="رقم الاشتراك (مثال: K-101)" />
+        <div class="grid2">
+          <button type="button" class="ghost" id="createSubBtn">إنشاء اشتراك جديد</button>
+          <button type="button" id="saveSubBtn">حفظ / تحقق</button>
+        </div>
+        <div class="msg" id="subMsg"></div>
+      </div>
+
       <div class="card hide" id="loyaltyCard">
         <div class="row">
           <strong id="loyaltyTitle">بطاقة الولاء: 4 حلاقات والخامسة مجاناً</strong>
@@ -102,7 +115,6 @@
 
       <div class="card">
         <input id="nameInp" type="text" placeholder="الاسم / Adınız" />
-        <input id="subCodeInp" type="text" placeholder="رقم الاشتراك (اختياري لأصحاب الاشتراك)" />
         <button type="button" id="bookBtn">طلب رقم دور</button>
         <div class="msg" id="clientMsg"></div>
       </div>
@@ -124,7 +136,7 @@
           <button type="button" class="bad" id="resetBtn">تصفير</button>
         </div>
         <div class="card">
-          <strong>ولاء أصحاب الاشتراك (4 + 1 مجانية)</strong>
+          <strong id="lblBarberLoyalty">ولاء أصحاب الاشتراك (4 + 1 مجانية)</strong>
           <input id="barberMemberInp" type="text" placeholder="رقم اشتراك الزبون (مثال: K-101)" style="margin-top:10px" />
           <div class="grid2">
             <button type="button" id="toggleSubBtn">تفعيل / إلغاء اشتراك</button>
@@ -133,8 +145,8 @@
           <button type="button" class="ghost" id="resetStampBtn" style="margin-top:8px">تصفير أختام المشترك</button>
           <div class="msg" id="barberLoyaltyMsg"></div>
         </div>
-        <div class="card"><strong>الطلبات المعلقة</strong><div id="pendingList"></div></div>
-        <div class="card"><strong>المنتظرون</strong><div id="barberList"></div></div>
+        <div class="card"><strong id="lblPending">الطلبات المعلقة</strong><div id="pendingList"></div></div>
+        <div class="card"><strong id="lblBarberWait">المنتظرون</strong><div id="barberList"></div></div>
         <div class="card">
           <input id="sbUrlInp" type="text" value="https://xdfsapltqdlhbxyhowbk.supabase.co" />
           <input id="sbKeyInp" type="text" placeholder="sb_publishable_..." />
@@ -168,6 +180,85 @@
       let deferredInstall = null;
       let state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
       const $ = (id) => document.getElementById(id);
+
+      const I18N = {
+        ar: {
+          local: "وضع محلي",
+          live: "متصل مباشر",
+          clientTab: "الزبون",
+          barberTab: "الحلاق",
+          cur: "الدور الحالي",
+          wait: "الانتظار",
+          minSuffix: "د",
+          subBox: "اشتراك الولاء (4+1 مجانية)",
+          notSub: "غير مشترك",
+          activeSub: "اشتراك نشط",
+          subPlaceholder: "رقم الاشتراك (مثال: K-101)",
+          createSub: "إنشاء اشتراك جديد",
+          saveSub: "حفظ / تحقق",
+          namePlaceholder: "الاسم / Adınız",
+          bookBtn: "طلب رقم دور",
+          waitList: "قائمة الانتظار",
+          noWait: "لا يوجد منتظرون",
+          youSuffix: "(دورك)",
+          hideBtn: "إخفاء",
+          installBtn: "📲 تثبيت التطبيق على الجهاز",
+          iosHint: "على الآيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».",
+          loginBtn: "دخول",
+          badPin: "PIN غير صحيح",
+          nextBtn: "التالي (+1)",
+          resetBtn: "تصفير",
+          barberLoyalty: "ولاء أصحاب الاشتراك (4 + 1 مجانية)",
+          barberSubPlaceholder: "رقم اشتراك الزبون (مثال: K-101)",
+          toggleSub: "تفعيل / إلغاء اشتراك",
+          addStamp: "+1 ختم حلاقة",
+          resetStamp: "تصفير أختام المشترك",
+          pendingTitle: "الطلبات المعلقة",
+          noPending: "لا توجد طلبات",
+          barberWaitTitle: "المنتظرون",
+          saveSb: "حفظ الربط",
+          saved: "تم الحفظ",
+          sentReq: "تم إرسال طلبك، بانتظار موافقة الحلاق."
+        },
+        tr: {
+          local: "Yerel mod",
+          live: "Canlı bağlı",
+          clientTab: "Müşteri",
+          barberTab: "Berber",
+          cur: "Sıra",
+          wait: "Bekleme",
+          minSuffix: "dk",
+          subBox: "Sadakat Aboneliği (4+1 Ücretsiz)",
+          notSub: "Abone değil",
+          activeSub: "Aktif abone",
+          subPlaceholder: "Abone kodu (ör. K-101)",
+          createSub: "Yeni Abonelik Oluştur",
+          saveSub: "Kaydet / Kontrol",
+          namePlaceholder: "Adınız / الاسم",
+          bookBtn: "Sıra Al",
+          waitList: "Bekleme Listesi",
+          noWait: "Bekleyen yok",
+          youSuffix: "(Siz)",
+          hideBtn: "Gizle",
+          installBtn: "📲 Uygulamayı Yükle",
+          iosHint: "iPhone (Safari): Paylaş > Ana Ekrana Ekle.",
+          loginBtn: "Giriş",
+          badPin: "PIN hatalı",
+          nextBtn: "Sıradaki (+1)",
+          resetBtn: "Sıfırla",
+          barberLoyalty: "Abone Sadakat Yönetimi (4 + 1 Ücretsiz)",
+          barberSubPlaceholder: "Abone kodu (ör. K-101)",
+          toggleSub: "Abonelik Aç / Kapat",
+          addStamp: "+1 Tıraş Damgası",
+          resetStamp: "Damgaları Sıfırla",
+          pendingTitle: "Bekleyen İstekler",
+          noPending: "İstek yok",
+          barberWaitTitle: "Bekleyenler",
+          saveSb: "Bağlantıyı Kaydet",
+          saved: "Kaydedildi",
+          sentReq: "İsteğiniz gönderildi, onay bekleniyor."
+        }
+      };
 
       const cleanKey = (k) => String(k || "").replace(/[^\x20-\x7E]/g, "").trim();
       const getCfg = () => ({
@@ -259,11 +350,53 @@
         }
       }
 
+      function applyLanguageUI() {
+        const t = I18N[lang];
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+
+        $("tabClient").textContent = t.clientTab;
+        $("tabBarber").textContent = t.barberTab;
+        $("lblCur").textContent = t.cur;
+        $("lblWait").textContent = t.wait;
+        $("lblSubBox").textContent = t.subBox;
+        $("subCodeInp").placeholder = t.subPlaceholder;
+        $("createSubBtn").textContent = t.createSub;
+        $("saveSubBtn").textContent = t.saveSub;
+        $("nameInp").placeholder = t.namePlaceholder;
+        $("bookBtn").textContent = t.bookBtn;
+        $("lblWaitList").textContent = t.waitList;
+        $("clearTurnBtn").textContent = t.hideBtn;
+        $("installBtn").textContent = t.installBtn;
+        $("iosInstallHint").textContent = t.iosHint;
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        $("iosInstallHint").classList.toggle("hide", !isIOS);
+
+        $("pinBtn").textContent = t.loginBtn;
+        $("nextBtn").textContent = t.nextBtn;
+        $("resetBtn").textContent = t.resetBtn;
+        $("lblBarberLoyalty").textContent = t.barberLoyalty;
+        $("barberMemberInp").placeholder = t.barberSubPlaceholder;
+        $("toggleSubBtn").textContent = t.toggleSub;
+        $("addStampBtn").textContent = t.addStamp;
+        $("resetStampBtn").textContent = t.resetStamp;
+        $("lblPending").textContent = t.pendingTitle;
+        $("lblBarberWait").textContent = t.barberWaitTitle;
+        $("saveSbBtn").textContent = t.saveSb;
+      }
+
       function renderLoyalty() {
+        const t = I18N[lang];
         const memberId = getActiveMemberId();
         const rec = getMemberRecord(memberId);
+        const isActive = Boolean(rec && rec.active);
+
+        $("subStatusBadge").textContent = isActive ? `${t.activeSub} (${memberId})` : t.notSub;
+        $("subStatusBadge").classList.toggle("ok", isActive);
+
         const card = $("loyaltyCard");
-        if (!rec || !rec.active) { card.classList.add("hide"); return; }
+        if (!isActive) { card.classList.add("hide"); return; }
         card.classList.remove("hide");
 
         const stamps = getStampsFor(memberId);
@@ -334,7 +467,7 @@
       }
 
       function renderTurnBanner() {
-        const banner = $("myTurnBanner"), title = $("myTurnTitle"), sub = $("myTurnSub"), clearBtn = $("clearTurnBtn");
+        const banner = $("myTurnBanner"), title = $("myTurnTitle"), sub = $("myTurnSub");
         if (!banner || !title || !sub) return;
 
         const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
@@ -343,8 +476,6 @@
         const current = Number(state.current || 0);
         const waiting = state.waiting || [];
         const pending = state.pending || [];
-
-        clearBtn.textContent = lang === "ar" ? "إخفاء" : "Gizle";
 
         if (myTicket > 0 && current >= myTicket) {
           banner.className = "turn-banner ready";
@@ -385,18 +516,21 @@
       }
 
       function render() {
+        const t = I18N[lang];
+        applyLanguageUI();
+
         $("curNum").textContent = state.current || 0;
         const mins = (state.waiting || []).length * AVG_MIN;
-        $("waitMin").textContent = lang === "ar" ? `${mins} د` : `${mins} dk`;
+        $("waitMin").textContent = `${mins} ${t.minSuffix}`;
         $("sndBtn").textContent = soundOn ? "🔔" : "🔇";
 
         const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
         const listHtml = (state.waiting || []).length
           ? state.waiting.map((w) => {
               const mine = myTicket > 0 && Number(w.ticket) === myTicket;
-              return `<div class="item" style="${mine ? "border-color:#10b981" : ""}"><strong>#${w.ticket}</strong><span>${w.name}${mine ? (lang === "ar" ? " (دورك)" : " (Siz)") : ""}</span></div>`;
+              return `<div class="item" style="${mine ? "border-color:#10b981" : ""}"><strong>#${w.ticket}</strong><span>${w.name}${mine ? ` ${t.youSuffix}` : ""}</span></div>`;
             }).join("")
-          : `<div class="item"><span>${lang === "ar" ? "لا يوجد منتظرون" : "Bekleyen yok"}</span></div>`;
+          : `<div class="item"><span>${t.noWait}</span></div>`;
 
         $("clientList").innerHTML = listHtml;
         $("barberList").innerHTML = listHtml;
@@ -410,7 +544,7 @@
                   <button type="button" class="bad" style="width:auto;padding:6px 10px" data-no="${p.id}">✕</button>
                 </div>
               </div>`).join("")
-          : `<div class="item"><span>لا توجد طلبات</span></div>`;
+          : `<div class="item"><span>${t.noPending}</span></div>`;
 
         renderLoyalty();
         renderTurnBanner();
@@ -427,9 +561,9 @@
             state = Object.assign({ current: 0, lastIssued: 0, waiting: [], pending: [] }, rows[0].data);
             saveLocal();
           }
-          setBadge(lang === "ar" ? "متصل مباشر" : "Canlı bağlı", true);
+          setBadge(I18N[lang].live, true);
           render();
-        } catch (e) { setBadge("وضع محلي: " + e.message, false); }
+        } catch (e) { setBadge(`${I18N[lang].local}: ${e.message}`, false); }
       }
 
       async function pushRemote(msgTarget = "clientMsg") {
@@ -453,9 +587,9 @@
             });
             if (!ins.ok) throw new Error("HTTP " + ins.status);
           }
-          setBadge(lang === "ar" ? "متصل مباشر" : "Canlı bağlı", true);
+          setBadge(I18N[lang].live, true);
         } catch (e) {
-          setBadge("فشل الحفظ", false);
+          setBadge("Supabase", false);
           if ($(msgTarget)) $(msgTarget).textContent = "Supabase: " + e.message;
         }
       }
@@ -499,14 +633,6 @@
         $("sndBtn").onclick = () => { soundOn = !soundOn; if (soundOn) beep("req"); render(); };
         $("langBtn").onclick = () => {
           lang = lang === "ar" ? "tr" : "ar";
-          document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-          $("lblCur").textContent = lang === "ar" ? "الدور الحالي" : "Sıra";
-          $("lblWait").textContent = lang === "ar" ? "الانتظار" : "Bekleme";
-          $("bookBtn").textContent = lang === "ar" ? "طلب رقم دور" : "Sıra Al";
-          $("installBtn").textContent = lang === "ar" ? "📲 تثبيت التطبيق على الجهاز" : "📲 Uygulamayı Yükle";
-          $("iosInstallHint").textContent = lang === "ar"
-            ? "على الآيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»."
-            : "iPhone (Safari): Paylaş > Ana Ekrana Ekle.";
           render();
         };
         $("tabClient").onclick = () => {
@@ -519,20 +645,53 @@
           const cfg = getCfg(); $("sbUrlInp").value = cfg.url; $("sbKeyInp").value = cfg.key;
           if (!$("barberMemberInp").value.trim()) $("barberMemberInp").value = getActiveMemberId();
         };
+
+        $("createSubBtn").onclick = () => {
+          const code = "K-" + Math.floor(1000 + Math.random() * 9000);
+          const subs = loadSubs();
+          subs[code] = { active: true, stamps: 0 };
+          saveSubs(subs);
+          setActiveMemberId(code);
+          $("subCodeInp").value = code;
+          $("barberMemberInp").value = code;
+          $("subMsg").textContent = lang === "ar"
+            ? `تم إنشاء اشتراكك (${code}) — فعّل/أضف الأختام من لوحة الحلاق.`
+            : `Aboneliğiniz oluşturuldu (${code}) — Berber panelinden onaylayın.`;
+          beep("req");
+          renderLoyalty();
+        };
+
+        $("saveSubBtn").onclick = () => {
+          const code = $("subCodeInp").value.trim().toUpperCase();
+          if (!code) {
+            setActiveMemberId("");
+            $("subMsg").textContent = lang === "ar" ? "تم إزالة رقم الاشتراك." : "Abone kodu temizlendi.";
+            renderLoyalty();
+            return;
+          }
+          setActiveMemberId(code);
+          const rec = getMemberRecord(code);
+          $("subMsg").textContent = rec && rec.active
+            ? (lang === "ar" ? `اشتراك نشط (${code}) — الأختام: ${rec.stamps}/${FREE_AFTER}.` : `Aktif abone (${code}) — Damga: ${rec.stamps}/${FREE_AFTER}.`)
+            : (lang === "ar" ? `تم حفظ الرقم (${code})، بانتظار تفعيل الحلاق.` : `Kod kaydedildi (${code}), berber onayı bekleniyor.`);
+          renderLoyalty();
+        };
+
         $("pinBtn").onclick = () => {
           if ($("pinInp").value.trim() === PIN) {
             $("pinCard").classList.add("hide"); $("barberControls").classList.remove("hide");
-          } else { $("pinMsg").textContent = "PIN غير صحيح"; }
+          } else { $("pinMsg").textContent = I18N[lang].badPin; }
         };
         $("toggleSubBtn").onclick = () => {
           const id = $("barberMemberInp").value.trim().toUpperCase();
-          if (!id) { $("barberLoyaltyMsg").textContent = "أدخل رقم اشتراك الزبون."; return; }
+          if (!id) { $("barberLoyaltyMsg").textContent = lang === "ar" ? "أدخل رقم اشتراك الزبون." : "Abone kodu girin."; return; }
           const subs = loadSubs();
           const current = subs[id] || { active: false, stamps: 0 };
           current.active = !current.active;
           subs[id] = current;
           saveSubs(subs);
           setActiveMemberId(id);
+          $("subCodeInp").value = id;
           $("barberLoyaltyMsg").textContent = current.active
             ? `تم تفعيل الاشتراك (${id}) — الأختام: ${current.stamps}/${FREE_AFTER}.`
             : `تم إيقاف الاشتراك (${id}).`;
@@ -540,10 +699,10 @@
         };
         $("addStampBtn").onclick = () => {
           const id = $("barberMemberInp").value.trim().toUpperCase() || getActiveMemberId();
-          if (!id) { $("barberLoyaltyMsg").textContent = "أدخل رقم اشتراك الزبون أولاً."; return; }
+          if (!id) { $("barberLoyaltyMsg").textContent = lang === "ar" ? "أدخل رقم اشتراك الزبون أولاً." : "Önce abone kodu girin."; return; }
           const subs = loadSubs();
           if (!subs[id] || !subs[id].active) {
-            $("barberLoyaltyMsg").textContent = "هذا الرقم غير مشترك؛ فعّل الاشتراك أولاً.";
+            $("barberLoyaltyMsg").textContent = lang === "ar" ? "هذا الرقم غير مشترك؛ فعّل الاشتراك أولاً." : "Önce aboneliği aktifleştirin.";
             return;
           }
           const next = Math.min(FREE_AFTER, Number(subs[id].stamps || 0) + 1);
@@ -568,7 +727,7 @@
           const name = $("nameInp").value.trim();
           if (!name) return;
           const code = $("subCodeInp").value.trim().toUpperCase();
-          setActiveMemberId(code);
+          if (code) setActiveMemberId(code);
           const reqId = Date.now();
           state.pending.push({ id: reqId, name: code ? `${name} [${code}]` : name });
           localStorage.setItem("kz_my_req_id", String(reqId));
@@ -576,7 +735,7 @@
           localStorage.removeItem("kz_my_ticket");
           lastNotifiedTurn = 0; lastStepAlertKey = "";
           $("nameInp").value = "";
-          $("clientMsg").textContent = lang === "ar" ? "تم إرسال طلبك، بانتظار موافقة الحلاق." : "İsteğiniz gönderildi, onay bekleniyor.";
+          $("clientMsg").textContent = I18N[lang].sentReq;
           beep("req");
           pushRemote("clientMsg");
         };
@@ -616,7 +775,7 @@
         $("saveSbBtn").onclick = () => {
           localStorage.setItem("kz_url", $("sbUrlInp").value.trim());
           localStorage.setItem("kz_key", cleanKey($("sbKeyInp").value));
-          $("barberMsg").textContent = "تم الحفظ";
+          $("barberMsg").textContent = I18N[lang].saved;
           pullRemote();
         };
 
