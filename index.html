@@ -2,48 +2,50 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Karizma Erkek Kuaförü</title>
   <meta name="theme-color" content="#0f172a" />
   <style>
     :root{--bg:#0b1220;--card:#152033;--card2:#0f172a;--txt:#f8fafc;--mut:#94a3b8;--acc:#f59e0b;--ok:#10b981;--bad:#ef4444;--bdr:rgba(255,255,255,.12)}
-    *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-    body{margin:0;padding:16px;background:var(--bg);color:var(--txt);min-height:100vh}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic","Noto Sans Arabic",sans-serif;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+    body{padding:14px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
     .app{max-width:660px;margin:0 auto}
-    .card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:16px;margin-bottom:12px}
+    .card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:15px;margin-bottom:12px}
     .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
-    .stat{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:14px}
-    .num{font-size:2rem;font-weight:800;color:var(--acc)}
-    h1{margin:0;font-size:1.15rem;color:var(--acc)}
-    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.8rem;background:rgba(245,158,11,.15);color:#fcd34d;margin-top:6px;word-break:break-word}
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center}
+    .stat{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:14px;min-width:0}
+    .num{font-size:2rem;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.15}
+    h1{margin:0;font-size:1.15rem;color:var(--acc);line-height:1.3}
+    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.78rem;background:rgba(245,158,11,.15);color:#fcd34d;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
     .badge.ok{background:rgba(16,185,129,.16);color:#6ee7b7}
-    button,input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.95rem;touch-action:manipulation}
-    input{background:var(--card2);color:var(--txt);margin-bottom:8px}
-    button{background:var(--acc);color:#0b1220;font-weight:700;cursor:pointer;border:none}
+    button,input{width:100%;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.95rem;touch-action:manipulation}
+    input{background:var(--card2);color:var(--txt);margin-bottom:8px;unicode-bidi:plaintext}
+    button{background:var(--acc);color:#0b1220;font-weight:700;cursor:pointer;border:none;line-height:1.25}
     button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--bdr)}
     button.ok{background:var(--ok);color:#052e22}
     button.bad{background:var(--bad);color:#fff}
-    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-    .item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--bdr);border-radius:10px;padding:10px;margin-top:8px}
-    .msg{min-height:18px;font-size:.88rem;color:#93c5fd;margin-top:6px;word-break:break-word}
-    .turn-banner{border-radius:14px;padding:14px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:#ecfdf5;margin-bottom:12px}
+    .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+    .item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin-top:8px;min-width:0}
+    .item > span{flex:1;min-width:0;overflow-wrap:anywhere;unicode-bidi:plaintext}
+    .msg{min-height:18px;font-size:.88rem;color:#93c5fd;margin-top:6px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+    .turn-banner{border-radius:14px;padding:14px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:#ecfdf5;margin-bottom:12px;overflow-wrap:anywhere}
     .turn-banner.wait{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.13);color:#fef3c7}
     .turn-banner.ready{border-color:rgba(16,185,129,.75);background:rgba(16,185,129,.24);color:#d1fae5;box-shadow:0 0 0 1px rgba(16,185,129,.25)}
-    .turn-title{font-weight:800;font-size:1.05rem;margin-bottom:4px}
-    .turn-sub{font-size:.9rem;opacity:.95}
-    .hide{display:none}
+    .turn-title{font-weight:800;font-size:1.05rem;margin-bottom:5px;line-height:1.4;unicode-bidi:plaintext}
+    .turn-sub{font-size:.92rem;line-height:1.5;opacity:.96;unicode-bidi:plaintext}
+    .hide{display:none !important}
   </style>
 </head>
 <body>
   <div class="app">
     <div class="card">
       <div class="row">
-        <div>
+        <div style="min-width:0;flex:1">
           <h1>Karizma Erkek Kuaförü</h1>
           <span id="connBadge" class="badge">وضع محلي</span>
         </div>
-        <div style="display:flex;gap:6px">
+        <div style="display:flex;gap:6px;flex-shrink:0">
           <button type="button" class="ghost" id="sndBtn" style="width:auto">🔔</button>
           <button type="button" class="ghost" id="langBtn" style="width:auto">TR</button>
         </div>
@@ -52,17 +54,17 @@
 
     <div class="tabs">
       <button type="button" id="tabClient">الزبون</button>
-      <button type="button" class="ghost" id="tabBarber">الحلاق (1234)</button>
+      <button type="button" class="ghost" id="tabBarber">الحلاق (7931)</button>
     </div>
 
     <main id="clientView">
       <div id="myTurnBanner" class="turn-banner wait hide">
-        <div class="row" style="align-items:flex-start">
-          <div style="flex:1;min-width:200px">
+        <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
+          <div style="flex:1;min-width:0">
             <div class="turn-title" id="myTurnTitle"></div>
             <div class="turn-sub" id="myTurnSub"></div>
           </div>
-          <button type="button" class="ghost" id="clearTurnBtn" style="width:auto;padding:6px 10px;font-size:.82rem">إخفاء</button>
+          <button type="button" class="ghost" id="clearTurnBtn" style="width:auto;flex-shrink:0;padding:7px 11px;font-size:.82rem">إخفاء</button>
         </div>
       </div>
 
@@ -83,7 +85,7 @@
 
     <main id="barberView" class="hide">
       <div class="card" id="pinCard">
-        <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN: 1234" />
+        <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN: 7931" />
         <button type="button" id="pinBtn">دخول</button>
         <div class="msg" id="pinMsg"></div>
       </div>
@@ -108,7 +110,7 @@
     (function () {
       const ROW_ID = "karizma";
       const AVG_MIN = 20;
-      const PIN = "1234";
+      const PIN = "7931";
       const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
       const DEFAULT_KEY = "sb_publishable_DNkcuZB3RYQxJn9uHy7lig_IGZa9fK4";
 
@@ -177,20 +179,17 @@
 
       function beep(kind = "req") {
         if (kind === "turn") {
-          // صوت وصول الدور: جرس ثلاثي صاعد واضح
           playToneSequence([
             [659.25, 0.00, 0.22, 0.16],
             [880.00, 0.18, 0.22, 0.18],
             [1174.66, 0.36, 0.38, 0.20]
           ], "triangle", [240, 90, 240, 90, 300]);
         } else if (kind === "step") {
-          // صوت تقدم الدور خطوة أمام الزبون: نغمتان هادئتان نازلتان/مختلفان عن وصول الدور
           playToneSequence([
             [523.25, 0.00, 0.14, 0.11],
             [392.00, 0.16, 0.18, 0.11]
           ], "sine", [90]);
         } else {
-          // صوت إرسال طلب/تأكيد
           playToneSequence([
             [587.33, 0.00, 0.12, 0.09]
           ], "sine", [60]);
@@ -226,11 +225,11 @@
         if (myTicket > 0 && current >= myTicket) {
           banner.className = "turn-banner ready";
           title.textContent = lang === "ar"
-            ? `🎉 دورك جاهز الآن! (#${myTicket})`
-            : `🎉 Sıranız geldi! (#${myTicket})`;
+            ? `🎉 دورك جاهز الآن (#${myTicket})`
+            : `🎉 Sıranız geldi (#${myTicket})`;
           sub.textContent = lang === "ar"
             ? `صار دورك${myName ? " يا " + myName : ""}، تفضّل على الكرسي.`
-            : `Sıranız hazır${myName ? " " + myName : ""}, koltuğa geçebilirsiniz.`;
+            : `Sıranız hazır${myName ? " " + myName : ""}, koltuğa geçin.`;
 
           if (lastNotifiedTurn !== myTicket) {
             lastNotifiedTurn = myTicket;
@@ -247,13 +246,12 @@
             ? `✅ تمت الموافقة على دورك (#${myTicket})`
             : `✅ Sıranız onaylandı (#${myTicket})`;
           sub.textContent = lang === "ar"
-            ? `الدور الحالي #${current} — أمامك ${ahead} أشخاص (حوالي ${ahead * AVG_MIN} د).`
+            ? `الدور الحالي #${current} — أمامك ${ahead} أشخاص (~${ahead * AVG_MIN} د).`
             : `Şu an #${current} — Önünüzde ${ahead} kişi (~${ahead * AVG_MIN} dk).`;
 
           const stepKey = `${myTicket}:${current}:${ahead}`;
           if (current > 0 && lastStepAlertKey && lastStepAlertKey !== stepKey) {
-            const prevParts = lastStepAlertKey.split(":");
-            const prevCurrent = Number(prevParts[1] || 0);
+            const prevCurrent = Number(lastStepAlertKey.split(":")[1] || 0);
             if (current > prevCurrent) beep("step");
           }
           lastStepAlertKey = stepKey;
@@ -293,7 +291,7 @@
           ? state.pending.map((p) => `
               <div class="item">
                 <span>${p.name}</span>
-                <div style="display:flex;gap:6px">
+                <div style="display:flex;gap:6px;flex-shrink:0">
                   <button type="button" class="ok" style="width:auto;padding:6px 10px" data-ok="${p.id}">✓</button>
                   <button type="button" class="bad" style="width:auto;padding:6px 10px" data-no="${p.id}">✕</button>
                 </div>
@@ -356,6 +354,10 @@
         render();
 
         document.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) pullRemote();
+        });
+        window.addEventListener("pageshow", pullRemote);
 
         $("clearTurnBtn").onclick = () => {
           localStorage.removeItem("kz_my_ticket");
