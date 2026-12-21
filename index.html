@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Karizma Erkek Kuaförü</title>
   <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root{--bg:#0b1220;--card:#152033;--card2:#0f172a;--txt:#f8fafc;--mut:#94a3b8;--acc:#f59e0b;--ok:#10b981;--bad:#ef4444;--bdr:rgba(255,255,255,.12)}
     *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic","Noto Sans Arabic",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -29,12 +31,17 @@
     .item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin-top:8px;min-width:0}
     .item > span{flex:1;min-width:0;overflow-wrap:anywhere;unicode-bidi:plaintext}
     .msg{min-height:18px;font-size:.88rem;color:#93c5fd;margin-top:6px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+    .hint{font-size:.82rem;color:var(--mut);margin-top:8px;line-height:1.45;unicode-bidi:plaintext}
     .turn-banner{border-radius:14px;padding:14px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:#ecfdf5;margin-bottom:12px;overflow-wrap:anywhere}
     .turn-banner.wait{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.13);color:#fef3c7}
     .turn-banner.ready{border-color:rgba(16,185,129,.75);background:rgba(16,185,129,.24);color:#d1fae5;box-shadow:0 0 0 1px rgba(16,185,129,.25)}
     .turn-banner.near{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.16);color:#e0f2fe}
     .turn-title{font-weight:800;font-size:1.05rem;margin-bottom:5px;line-height:1.4;unicode-bidi:plaintext}
     .turn-sub{font-size:.92rem;line-height:1.5;opacity:.96;unicode-bidi:plaintext}
+    .stamps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+    .stamp{background:var(--card2);border:1px dashed var(--bdr);border-radius:12px;padding:10px 4px;text-align:center;font-weight:800;font-size:.85rem;color:var(--mut)}
+    .stamp.done{border-style:solid;border-color:var(--acc);background:rgba(245,158,11,.18);color:var(--acc)}
+    .stamp.free{border-style:solid;border-color:var(--ok);background:rgba(16,185,129,.18);color:#6ee7b7}
     .hide{display:none !important}
   </style>
 </head>
@@ -52,6 +59,10 @@
           <button type="button" class="ghost" id="langBtn" style="width:auto">TR</button>
         </div>
       </div>
+      <div id="installRow" class="hide" style="margin-top:12px">
+        <button type="button" class="ok" id="installBtn">📲 تثبيت التطبيق على الجهاز</button>
+      </div>
+      <div class="hint" id="iosInstallHint">على الآيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</div>
     </div>
 
     <div class="tabs">
@@ -79,8 +90,19 @@
         <div class="stat"><div class="num" id="curNum">0</div><div id="lblCur">الدور الحالي</div></div>
         <div class="stat"><div class="num" id="waitMin">0 د</div><div id="lblWait">الانتظار</div></div>
       </div>
+
+      <div class="card hide" id="loyaltyCard">
+        <div class="row">
+          <strong id="loyaltyTitle">بطاقة الولاء: 4 حلاقات والخامسة مجاناً</strong>
+          <span class="badge ok" id="loyaltyBadge">0 / 4</span>
+        </div>
+        <div class="stamps" id="stampsBox"></div>
+        <div class="msg" id="loyaltyNote"></div>
+      </div>
+
       <div class="card">
         <input id="nameInp" type="text" placeholder="الاسم / Adınız" />
+        <input id="subCodeInp" type="text" placeholder="رقم الاشتراك (اختياري لأصحاب الاشتراك)" />
         <button type="button" id="bookBtn">طلب رقم دور</button>
         <div class="msg" id="clientMsg"></div>
       </div>
@@ -101,6 +123,16 @@
           <button type="button" class="ok" id="nextBtn">التالي (+1)</button>
           <button type="button" class="bad" id="resetBtn">تصفير</button>
         </div>
+        <div class="card">
+          <strong>ولاء أصحاب الاشتراك (4 + 1 مجانية)</strong>
+          <input id="barberMemberInp" type="text" placeholder="رقم اشتراك الزبون (مثال: K-101)" style="margin-top:10px" />
+          <div class="grid2">
+            <button type="button" id="toggleSubBtn">تفعيل / إلغاء اشتراك</button>
+            <button type="button" class="ok" id="addStampBtn">+1 ختم حلاقة</button>
+          </div>
+          <button type="button" class="ghost" id="resetStampBtn" style="margin-top:8px">تصفير أختام المشترك</button>
+          <div class="msg" id="barberLoyaltyMsg"></div>
+        </div>
         <div class="card"><strong>الطلبات المعلقة</strong><div id="pendingList"></div></div>
         <div class="card"><strong>المنتظرون</strong><div id="barberList"></div></div>
         <div class="card">
@@ -118,6 +150,7 @@
       const ROW_ID = "karizma";
       const AVG_MIN = 20;
       const PIN = "7931";
+      const FREE_AFTER = 4;
       const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
       const DEFAULT_KEY = "sb_publishable_DNkcuZB3RYQxJn9uHy7lig_IGZa9fK4";
 
@@ -132,6 +165,7 @@
       let lastStepAlertKey = "";
       let nearAlerted = false;
       let watchId = null;
+      let deferredInstall = null;
       let state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
       const $ = (id) => document.getElementById(id);
 
@@ -145,6 +179,31 @@
         if (!key.startsWith("sb_publishable_")) h.Authorization = "Bearer " + key;
         return h;
       };
+
+      function loadSubs() {
+        try { return JSON.parse(localStorage.getItem("kz_subs_v1") || "{}"); } catch (_) { return {}; }
+      }
+      function saveSubs(subs) {
+        try { localStorage.setItem("kz_subs_v1", JSON.stringify(subs)); } catch (_) {}
+      }
+      function getActiveMemberId() {
+        return (localStorage.getItem("kz_active_member") || "").trim().toUpperCase();
+      }
+      function setActiveMemberId(id) {
+        const clean = String(id || "").trim().toUpperCase();
+        if (clean) localStorage.setItem("kz_active_member", clean);
+        else localStorage.removeItem("kz_active_member");
+      }
+      function getMemberRecord(memberId) {
+        const id = String(memberId || "").trim().toUpperCase();
+        return id ? (loadSubs()[id] || null) : null;
+      }
+      function getStampsFor(memberId) {
+        const rec = getMemberRecord(memberId);
+        if (!rec || !rec.active) return 0;
+        const n = Number(rec.stamps || 0);
+        return Number.isFinite(n) && n >= 0 ? Math.min(FREE_AFTER, Math.floor(n)) : 0;
+      }
 
       function setBadge(text, ok = false) {
         const b = $("connBadge");
@@ -200,6 +259,36 @@
         }
       }
 
+      function renderLoyalty() {
+        const memberId = getActiveMemberId();
+        const rec = getMemberRecord(memberId);
+        const card = $("loyaltyCard");
+        if (!rec || !rec.active) { card.classList.add("hide"); return; }
+        card.classList.remove("hide");
+
+        const stamps = getStampsFor(memberId);
+        const freeReady = stamps >= FREE_AFTER;
+        $("loyaltyTitle").textContent = lang === "ar"
+          ? `بطاقة الولاء للمشترك (${memberId}): 4 حلاقات والخامسة مجاناً`
+          : `Abone Sadakat Kartı (${memberId}): 4 + 5. Ücretsiz`;
+        $("loyaltyBadge").textContent = freeReady
+          ? (lang === "ar" ? "🎁 مجانية جاهزة" : "🎁 Ücretsiz hazır")
+          : `${stamps} / ${FREE_AFTER}`;
+
+        const labels = lang === "ar" ? ["1", "2", "3", "4", "مجانية"] : ["1", "2", "3", "4", "Ücretsiz"];
+        $("stampsBox").innerHTML = labels.map((lbl, idx) => {
+          if (idx < FREE_AFTER) {
+            const done = idx < stamps;
+            return `<div class="stamp ${done ? "done" : ""}">${done ? "✓ " + lbl : lbl}</div>`;
+          }
+          return `<div class="stamp ${freeReady ? "free" : ""}">${lbl}</div>`;
+        }).join("");
+
+        $("loyaltyNote").textContent = freeReady
+          ? (lang === "ar" ? "مبروك! أكملت 4 حلاقات والحلاقة الخامسة مجانية." : "Tebrikler! 4 tıraş tamamlandı, 5. ücretsiz.")
+          : (lang === "ar" ? `متبقي ${FREE_AFTER - stamps} حلاقات للحصول على الخامسة مجاناً.` : `Ücretsiz tıraş için ${FREE_AFTER - stamps} tıraş kaldı.`);
+      }
+
       function distanceMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const toRad = (d) => (d * Math.PI) / 180;
@@ -225,25 +314,18 @@
               $("nearSub").textContent = lang === "ar"
                 ? `المسافة التقريبية ${dist} متر — جهّز حالك لدورك.`
                 : `Yaklaşık ${dist} m — Sıranız için hazır olun.`;
-              if (!nearAlerted) {
-                nearAlerted = true;
-                beep("near");
-              }
+              if (!nearAlerted) { nearAlerted = true; beep("near"); }
             } else {
               nearAlerted = false;
               banner.classList.add("hide");
             }
           },
-          () => {
-            $("clientMsg").textContent = lang === "ar" ? "لم يتم تفعيل إذن الموقع." : "Konum izni verilmedi.";
-          },
+          () => { $("clientMsg").textContent = lang === "ar" ? "لم يتم تفعيل إذن الموقع." : "Konum izni verilmedi."; },
           { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
         );
       }
 
-      function saveLocal() {
-        try { localStorage.setItem("kz_state_final", JSON.stringify(state)); } catch (_) {}
-      }
+      function saveLocal() { try { localStorage.setItem("kz_state_final", JSON.stringify(state)); } catch (_) {} }
       function loadLocal() {
         try {
           const raw = localStorage.getItem("kz_state_final");
@@ -330,6 +412,7 @@
               </div>`).join("")
           : `<div class="item"><span>لا توجد طلبات</span></div>`;
 
+        renderLoyalty();
         renderTurnBanner();
       }
 
@@ -346,9 +429,7 @@
           }
           setBadge(lang === "ar" ? "متصل مباشر" : "Canlı bağlı", true);
           render();
-        } catch (e) {
-          setBadge("وضع محلي: " + e.message, false);
-        }
+        } catch (e) { setBadge("وضع محلي: " + e.message, false); }
       }
 
       async function pushRemote(msgTarget = "clientMsg") {
@@ -381,7 +462,27 @@
 
       function init() {
         loadLocal();
+        const activeMem = getActiveMemberId();
+        if (activeMem) $("subCodeInp").value = activeMem;
         render();
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          deferredInstall = e;
+          $("installRow").classList.remove("hide");
+        });
+        $("installBtn").onclick = async () => {
+          if (!deferredInstall) return;
+          deferredInstall.prompt();
+          await deferredInstall.userChoice;
+          deferredInstall = null;
+          $("installRow").classList.add("hide");
+        };
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", () => {
+            navigator.serviceWorker.register("./sw.js").catch(() => {});
+          });
+        }
 
         document.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
         document.addEventListener("visibilitychange", () => { if (!document.hidden) pullRemote(); });
@@ -402,6 +503,10 @@
           $("lblCur").textContent = lang === "ar" ? "الدور الحالي" : "Sıra";
           $("lblWait").textContent = lang === "ar" ? "الانتظار" : "Bekleme";
           $("bookBtn").textContent = lang === "ar" ? "طلب رقم دور" : "Sıra Al";
+          $("installBtn").textContent = lang === "ar" ? "📲 تثبيت التطبيق على الجهاز" : "📲 Uygulamayı Yükle";
+          $("iosInstallHint").textContent = lang === "ar"
+            ? "على الآيفون (Safari): اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»."
+            : "iPhone (Safari): Paylaş > Ana Ekrana Ekle.";
           render();
         };
         $("tabClient").onclick = () => {
@@ -412,19 +517,60 @@
           $("clientView").classList.add("hide"); $("barberView").classList.remove("hide");
           $("tabBarber").classList.remove("ghost"); $("tabClient").classList.add("ghost");
           const cfg = getCfg(); $("sbUrlInp").value = cfg.url; $("sbKeyInp").value = cfg.key;
+          if (!$("barberMemberInp").value.trim()) $("barberMemberInp").value = getActiveMemberId();
         };
         $("pinBtn").onclick = () => {
           if ($("pinInp").value.trim() === PIN) {
             $("pinCard").classList.add("hide"); $("barberControls").classList.remove("hide");
-          } else {
-            $("pinMsg").textContent = "PIN غير صحيح";
+          } else { $("pinMsg").textContent = "PIN غير صحيح"; }
+        };
+        $("toggleSubBtn").onclick = () => {
+          const id = $("barberMemberInp").value.trim().toUpperCase();
+          if (!id) { $("barberLoyaltyMsg").textContent = "أدخل رقم اشتراك الزبون."; return; }
+          const subs = loadSubs();
+          const current = subs[id] || { active: false, stamps: 0 };
+          current.active = !current.active;
+          subs[id] = current;
+          saveSubs(subs);
+          setActiveMemberId(id);
+          $("barberLoyaltyMsg").textContent = current.active
+            ? `تم تفعيل الاشتراك (${id}) — الأختام: ${current.stamps}/${FREE_AFTER}.`
+            : `تم إيقاف الاشتراك (${id}).`;
+          renderLoyalty();
+        };
+        $("addStampBtn").onclick = () => {
+          const id = $("barberMemberInp").value.trim().toUpperCase() || getActiveMemberId();
+          if (!id) { $("barberLoyaltyMsg").textContent = "أدخل رقم اشتراك الزبون أولاً."; return; }
+          const subs = loadSubs();
+          if (!subs[id] || !subs[id].active) {
+            $("barberLoyaltyMsg").textContent = "هذا الرقم غير مشترك؛ فعّل الاشتراك أولاً.";
+            return;
           }
+          const next = Math.min(FREE_AFTER, Number(subs[id].stamps || 0) + 1);
+          subs[id].stamps = next;
+          saveSubs(subs);
+          setActiveMemberId(id);
+          $("barberLoyaltyMsg").textContent = next >= FREE_AFTER
+            ? `المشترك (${id}) أكمل 4 أختام — الخامسة مجانية!`
+            : `تمت إضافة ختم للمشترك (${id}): ${next}/${FREE_AFTER}.`;
+          beep("req");
+          renderLoyalty();
+        };
+        $("resetStampBtn").onclick = () => {
+          const id = $("barberMemberInp").value.trim().toUpperCase() || getActiveMemberId();
+          if (!id) return;
+          const subs = loadSubs();
+          if (subs[id]) { subs[id].stamps = 0; saveSubs(subs); }
+          $("barberLoyaltyMsg").textContent = `تم تصفير أختام المشترك (${id}).`;
+          renderLoyalty();
         };
         $("bookBtn").onclick = () => {
           const name = $("nameInp").value.trim();
           if (!name) return;
+          const code = $("subCodeInp").value.trim().toUpperCase();
+          setActiveMemberId(code);
           const reqId = Date.now();
-          state.pending.push({ id: reqId, name });
+          state.pending.push({ id: reqId, name: code ? `${name} [${code}]` : name });
           localStorage.setItem("kz_my_req_id", String(reqId));
           localStorage.setItem("kz_my_name", name);
           localStorage.removeItem("kz_my_ticket");
@@ -449,10 +595,7 @@
               pushRemote("barberMsg");
             }
           }
-          if (no) {
-            state.pending = state.pending.filter((x) => String(x.id) !== no);
-            pushRemote("barberMsg");
-          }
+          if (no) { state.pending = state.pending.filter((x) => String(x.id) !== no); pushRemote("barberMsg"); }
         };
         $("nextBtn").onclick = () => {
           const prevCurrent = Number(state.current || 0);
