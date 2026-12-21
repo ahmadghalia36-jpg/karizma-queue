@@ -16,9 +16,9 @@
     .stat{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:14px}
     .num{font-size:2rem;font-weight:800;color:var(--acc)}
     h1{margin:0;font-size:1.15rem;color:var(--acc)}
-    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.8rem;background:rgba(245,158,11,.15);color:#fcd34d}
+    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.8rem;background:rgba(245,158,11,.15);color:#fcd34d;margin-top:6px;word-break:break-word}
     .badge.ok{background:rgba(16,185,129,.16);color:#6ee7b7}
-    button,input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.95rem}
+    button,input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.95rem;touch-action:manipulation}
     input{background:var(--card2);color:var(--txt);margin-bottom:8px}
     button{background:var(--acc);color:#0b1220;font-weight:700;cursor:pointer;border:none}
     button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--bdr)}
@@ -80,12 +80,238 @@
         <div class="card"><strong>الطلبات المعلقة</strong><div id="pendingList"></div></div>
         <div class="card"><strong>المنتظرون</strong><div id="barberList"></div></div>
         <div class="card">
+          <input id="sbUrlInp" type="text" value="https://xdfsapltqdlhbxyhowbk.supabase.co" />
+          <input id="sbKeyInp" type="text" placeholder="sb_publishable_..." />
+          <button type="button" class="ghost" id="saveSbBtn">حفظ الربط</button>
           <div class="msg" id="barberMsg"></div>
         </div>
       </div>
     </main>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script>
+    (function () {
+      const ROW_ID = "karizma";
+      const AVG_MIN = 20;
+      const PIN = "1234";
+      const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
+      const DEFAULT_KEY = "sb_publishable_DNkcuZB3RYQxJn9uHy7lig_IGZa9fK4";
+
+      let lang = "ar";
+      let soundOn = true;
+      let state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
+      const $ = (id) => document.getElementById(id);
+
+      const cleanKey = (k) => String(k || "").replace(/[^\x20-\x7E]/g, "").trim();
+      const getCfg = () => ({
+        url: (localStorage.getItem("kz_url") || DEFAULT_URL).trim().replace(/\/+$/, ""),
+        key: cleanKey(localStorage.getItem("kz_key")) || cleanKey(DEFAULT_KEY)
+      });
+      const headersFor = (key, extra = {}) => {
+        const h = Object.assign({ apikey: key }, extra);
+        if (!key.startsWith("sb_publishable_")) h.Authorization = "Bearer " + key;
+        return h;
+      };
+
+      function setBadge(text, ok = false) {
+        const b = $("connBadge");
+        if (!b) return;
+        b.textContent = text;
+        b.classList.toggle("ok", ok);
+      }
+
+      window.addEventListener("error", (e) => setBadge("JS: " + e.message, false));
+
+      function beep(high = false) {
+        if (!soundOn) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.value = high ? 920 : 620;
+          gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, 220);
+          if (navigator.vibrate) navigator.vibrate(high ? [160, 80, 160] : [90]);
+        } catch (_) {}
+      }
+
+      function saveLocal() {
+        try { localStorage.setItem("kz_state_final", JSON.stringify(state)); } catch (_) {}
+      }
+      function loadLocal() {
+        try {
+          const raw = localStorage.getItem("kz_state_final");
+          if (raw) state = Object.assign({ current: 0, lastIssued: 0, waiting: [], pending: [] }, JSON.parse(raw));
+        } catch (_) {}
+      }
+
+      function render() {
+        $("curNum").textContent = state.current || 0;
+        const mins = (state.waiting || []).length * AVG_MIN;
+        $("waitMin").textContent = lang === "ar" ? `${mins} د` : `${mins} dk`;
+        $("sndBtn").textContent = soundOn ? "🔔" : "🔇";
+
+        const listHtml = (state.waiting || []).length
+          ? state.waiting.map((w) => `<div class="item"><strong>#${w.ticket}</strong><span>${w.name}</span></div>`).join("")
+          : `<div class="item"><span>${lang === "ar" ? "لا يوجد منتظرون" : "Bekleyen yok"}</span></div>`;
+
+        $("clientList").innerHTML = listHtml;
+        $("barberList").innerHTML = listHtml;
+
+        $("pendingList").innerHTML = (state.pending || []).length
+          ? state.pending.map((p) => `
+              <div class="item">
+                <span>${p.name}</span>
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="ok" style="width:auto;padding:6px 10px" data-ok="${p.id}">✓</button>
+                  <button type="button" class="bad" style="width:auto;padding:6px 10px" data-no="${p.id}">✕</button>
+                </div>
+              </div>`).join("")
+          : `<div class="item"><span>لا توجد طلبات</span></div>`;
+      }
+
+      async function pullRemote() {
+        const { url, key } = getCfg();
+        if (!url || !key) return;
+        try {
+          const r = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}&select=data`, {
+            headers: headersFor(key)
+          });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const rows = await r.json();
+          if (rows && rows[0] && rows[0].data) {
+            state = Object.assign({ current: 0, lastIssued: 0, waiting: [], pending: [] }, rows[0].data);
+            saveLocal();
+          }
+          setBadge(lang === "ar" ? "متصل مباشر" : "Canlı bağlı", true);
+          render();
+        } catch (e) {
+          setBadge("وضع محلي: " + e.message, false);
+        }
+      }
+
+      async function pushRemote(msgTarget = "clientMsg") {
+        saveLocal();
+        render();
+        const { url, key } = getCfg();
+        if (!url || !key) return;
+        try {
+          const r = await fetch(`${url}/rest/v1/queue_state?id=eq.${ROW_ID}`, {
+            method: "PATCH",
+            headers: headersFor(key, { "Content-Type": "application/json", Prefer: "return=representation" }),
+            body: JSON.stringify({ data: state })
+          });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const rows = await r.json();
+          if (!rows.length) {
+            const ins = await fetch(`${url}/rest/v1/queue_state`, {
+              method: "POST",
+              headers: headersFor(key, { "Content-Type": "application/json", Prefer: "return=minimal" }),
+              body: JSON.stringify({ id: ROW_ID, data: state })
+            });
+            if (!ins.ok) throw new Error("HTTP " + ins.status);
+          }
+          setBadge(lang === "ar" ? "متصل مباشر" : "Canlı bağlı", true);
+        } catch (e) {
+          setBadge("فشل الحفظ", false);
+          if ($(msgTarget)) $(msgTarget).textContent = "Supabase: " + e.message;
+        }
+      }
+
+      function init() {
+        loadLocal();
+        render();
+
+        $("sndBtn").onclick = () => { soundOn = !soundOn; beep(false); render(); };
+        $("langBtn").onclick = () => {
+          lang = lang === "ar" ? "tr" : "ar";
+          document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+          $("lblCur").textContent = lang === "ar" ? "الدور الحالي" : "Sıra";
+          $("lblWait").textContent = lang === "ar" ? "الانتظار" : "Bekleme";
+          $("bookBtn").textContent = lang === "ar" ? "طلب رقم دور" : "Sıra Al";
+          render();
+        };
+        $("tabClient").onclick = () => {
+          $("clientView").classList.remove("hide");
+          $("barberView").classList.add("hide");
+          $("tabClient").classList.remove("ghost");
+          $("tabBarber").classList.add("ghost");
+        };
+        $("tabBarber").onclick = () => {
+          $("clientView").classList.add("hide");
+          $("barberView").classList.remove("hide");
+          $("tabBarber").classList.remove("ghost");
+          $("tabClient").classList.add("ghost");
+          const cfg = getCfg();
+          $("sbUrlInp").value = cfg.url;
+          $("sbKeyInp").value = cfg.key;
+        };
+        $("pinBtn").onclick = () => {
+          if ($("pinInp").value.trim() === PIN) {
+            $("pinCard").classList.add("hide");
+            $("barberControls").classList.remove("hide");
+          } else {
+            $("pinMsg").textContent = "PIN غير صحيح";
+          }
+        };
+        $("bookBtn").onclick = () => {
+          const name = $("nameInp").value.trim();
+          if (!name) return;
+          state.pending.push({ id: Date.now(), name });
+          $("nameInp").value = "";
+          $("clientMsg").textContent = "تم إرسال الطلب";
+          beep(false);
+          pushRemote("clientMsg");
+        };
+        $("pendingList").onclick = (e) => {
+          const ok = e.target.closest("[data-ok]")?.dataset.ok;
+          const no = e.target.closest("[data-no]")?.dataset.no;
+          if (ok) {
+            const idx = state.pending.findIndex((x) => String(x.id) === ok);
+            if (idx > -1) {
+              const item = state.pending.splice(idx, 1)[0];
+              state.lastIssued = (state.lastIssued || 0) + 1;
+              state.waiting.push({ ticket: state.lastIssued, name: item.name });
+              localStorage.setItem("kz_my_ticket", String(state.lastIssued));
+              pushRemote("barberMsg");
+            }
+          }
+          if (no) {
+            state.pending = state.pending.filter((x) => String(x.id) !== no);
+            pushRemote("barberMsg");
+          }
+        };
+        $("nextBtn").onclick = () => {
+          state.current = state.waiting.length ? state.waiting.shift().ticket : (state.current || 0) + 1;
+          const myTicket = Number(localStorage.getItem("kz_my_ticket") || 0);
+          if (myTicket && state.current === myTicket) beep(true);
+          pushRemote("barberMsg");
+        };
+        $("resetBtn").onclick = () => {
+          state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
+          pushRemote("barberMsg");
+        };
+        $("saveSbBtn").onclick = () => {
+          localStorage.setItem("kz_url", $("sbUrlInp").value.trim());
+          localStorage.setItem("kz_key", cleanKey($("sbKeyInp").value));
+          $("barberMsg").textContent = "تم الحفظ";
+          pullRemote();
+        };
+
+        pullRemote();
+        setInterval(pullRemote, 4000);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
 </body>
 </html>
