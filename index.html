@@ -256,6 +256,45 @@
         ? waiting.map(w => `<div class="row"><strong>#${w.ticket}</strong><span>${w.name}</span></div>`).join("")
         : `<div class="row"><span>القائمة فارغة</span></div>`;
     }
+   let soundEnabled = localStorage.getItem("karizma_sound") !== "off";
+let audioCtx = null;
+let lastAlertKey = "";
+let lastPendingCount = 0;
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem("karizma_sound", soundEnabled ? "on" : "off");
+  const btn = document.getElementById("soundBtn");
+  if (btn) btn.textContent = soundEnabled ? "🔔 الصوت: مفعّل" : "🔇 الصوت: مكتوم";
+  if (soundEnabled) playChime("ok");
+}
+
+function playChime(type = "ok") {
+  if (!soundEnabled) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const notes = type === "turn" ? [659.25, 880, 1046.5] : [587.33, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.38);
+    });
+    if (navigator.vibrate) navigator.vibrate(type === "turn" ? [180, 90, 180] : [100]);
+  } catch (_) {}
+} 
     loadLocal(); render(); pullState(); setInterval(pullState, 3000);
   </script>
 </body>
