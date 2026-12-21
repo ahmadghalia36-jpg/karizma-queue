@@ -126,11 +126,13 @@
     let lang = "ar", state = { current: 0, lastIssued: 0, waiting: [], pending: [] };
 
     function getConfig() {
-      return {
-        url: (localStorage.getItem("karizma_sb_url") || "https://xdfsapltqdlhbxyhowbk.supabase.co").trim().replace(/\/+$/, ""),
-        key: (localStorage.getItem("karizma_sb_key") || "").trim()
-      };
-    }
+  const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
+  const DEFAULT_KEY = "sb_publishable_المفتاح_الحقيقي_هنا";
+  return {
+    url: (localStorage.getItem("karizma_sb_url") || DEFAULT_URL).trim().replace(/\/+$/, ""),
+    key: (localStorage.getItem("karizma_sb_key") || DEFAULT_KEY).trim()
+  };
+}
     function saveConfig() {
       localStorage.setItem("karizma_sb_url", document.getElementById("sbUrl").value.trim().replace(/\/+$/, ""));
       localStorage.setItem("karizma_sb_key", document.getElementById("sbKey").value.trim());
