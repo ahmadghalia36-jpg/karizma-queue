@@ -16,13 +16,14 @@
     .card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:15px;margin-bottom:12px}
     .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center}
+    .grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
     .stat{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:14px;min-width:0}
     .num{font-size:2rem;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.15}
     h1{margin:0;font-size:1.12rem;color:var(--acc);line-height:1.3}
     .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.78rem;background:rgba(245,158,11,.15);color:#fcd34d;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
     .badge.ok{background:rgba(16,185,129,.16);color:#6ee7b7}
-    button,input,textarea,select{width:100%;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.94rem;touch-action:manipulation}
-    input,textarea,select{background:var(--card2);color:var(--txt);margin-bottom:8px;unicode-bidi:plaintext}
+    button,input,textarea{width:100%;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.94rem;touch-action:manipulation}
+    input,textarea{background:var(--card2);color:var(--txt);margin-bottom:8px;unicode-bidi:plaintext}
     textarea{min-height:76px;resize:vertical}
     button{background:var(--acc);color:#0b1220;font-weight:700;cursor:pointer;border:none;line-height:1.25}
     button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--bdr)}
@@ -44,14 +45,14 @@
     .stamp{background:var(--card2);border:1px dashed var(--bdr);border-radius:12px;padding:10px 4px;text-align:center;font-weight:800;font-size:.85rem;color:var(--mut)}
     .stamp.done{border-style:solid;border-color:var(--acc);background:rgba(245,158,11,.18);color:var(--acc)}
     .stamp.free{border-style:solid;border-color:var(--ok);background:rgba(16,185,129,.18);color:#6ee7b7}
-    .page-img{width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid var(--bdr);margin-top:10px}
+    .page-img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid var(--bdr);margin-top:10px}
     .sub-card{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-top:10px}
     .drawer-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.68);z-index:90}
     .drawer{position:fixed;top:0;inset-inline-start:0;width:min(300px,84vw);height:100vh;background:var(--card);border-inline-end:1px solid var(--bdr);padding:18px;z-index:100;display:flex;flex-direction:column;gap:8px}
     .drawer-item{text-align:start;background:var(--card2);color:var(--txt);border:1px solid var(--bdr);padding:12px 14px;border-radius:12px}
     .drawer-item.active{background:var(--acc);color:#0b1220;border:none}
-    .modal{position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:120;padding:16px;overflow-y:auto}
-    .modal-box{max-width:640px;margin:18px auto;background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:16px}
+    .modal{position:fixed;inset:0;background:rgba(2,6,23,.86);z-index:120;padding:14px;overflow-y:auto}
+    .modal-box{max-width:640px;margin:14px auto;background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:16px}
     .hide{display:none !important}
   </style>
 </head>
@@ -62,55 +63,57 @@
       <strong style="color:var(--acc)">Karizma Menu</strong>
       <button type="button" class="ghost" id="closeDrawerBtn" style="width:auto;padding:6px 10px">✕</button>
     </div>
-    <button type="button" class="drawer-item active" data-page="home" id="navHome">1. الصفحة الرئيسية</button>
+    <button type="button" class="drawer-item" data-page="home" id="navHome">1. الصفحة الرئيسية</button>
     <button type="button" class="drawer-item" data-page="offers" id="navOffers">2. العروض</button>
     <button type="button" class="drawer-item" data-page="news" id="navNews">3. جديدنا</button>
     <button type="button" class="drawer-item" data-page="contact" id="navContact">4. تواصل معنا</button>
+    <button type="button" class="ghost" id="drawerQueueBtn" style="margin-top:auto">⏱ الدور والولاء</button>
   </aside>
 
   <div id="editorModal" class="modal hide" role="dialog" aria-modal="true">
     <div class="modal-box">
-      <div class="row" style="margin-bottom:10px">
-        <strong style="color:var(--acc)" id="modalTitle">تعديل المحتوى والموقع</strong>
+      <div class="row" style="margin-bottom:12px">
+        <strong style="color:var(--acc)" id="modalTitle">تعديل صفحات الموقع</strong>
         <button type="button" class="ghost" id="closeModalBtn" style="width:auto;padding:6px 12px">إغلاق</button>
       </div>
 
-      <select id="cmsPageSelect">
-        <option value="home">1. الصفحة الرئيسية</option>
-        <option value="offers">2. العروض</option>
-        <option value="news">3. جديدنا</option>
-        <option value="contact">4. تواصل معنا</option>
-      </select>
-
-      <input id="cmsTitleAr" type="text" placeholder="العنوان بالعربي" />
-      <input id="cmsTitleTr" type="text" placeholder="Başlık (Türkçe)" />
-      <textarea id="cmsBodyAr" placeholder="النص / الوصف بالعربي"></textarea>
-      <textarea id="cmsBodyTr" placeholder="Açıklama / Metin (Türkçe)"></textarea>
+      <div class="grid4">
+        <button type="button" class="edit-tab" data-edit-page="home">1. الصفحة الرئيسية</button>
+        <button type="button" class="ghost edit-tab" data-edit-page="offers">2. العروض</button>
+        <button type="button" class="ghost edit-tab" data-edit-page="news">3. جديدنا</button>
+        <button type="button" class="ghost edit-tab" data-edit-page="contact">4. تواصل معنا</button>
+      </div>
 
       <div class="sub-card">
-        <div class="row" style="margin-bottom:8px">
-          <strong id="lblGallery">عناصر إضافية (صور + عناوين + وصف)</strong>
-          <button type="button" class="ghost" id="addGalleryItemBtn" style="width:auto;padding:6px 12px">+ إضافة عنصر</button>
+        <strong id="editSectionLabel">1. الصفحة الرئيسية</strong>
+        <input id="cmsTitleAr" type="text" placeholder="العنوان بالعربي" style="margin-top:8px" />
+        <input id="cmsTitleTr" type="text" placeholder="Başlık (Türkçe)" />
+        <textarea id="cmsBodyAr" placeholder="النص / الوصف بالعربي"></textarea>
+        <textarea id="cmsBodyTr" placeholder="Açıklama / Metin (Türkçe)"></textarea>
+        <div class="row" style="margin-top:4px">
+          <strong>صور وعناصر الصفحة</strong>
+          <button type="button" class="ghost" id="addGalleryItemBtn" style="width:auto;padding:6px 12px">+ إضافة عنصر/صورة</button>
         </div>
         <div id="galleryEditorList"></div>
+        <button type="button" class="ok" id="saveCmsBtn" style="margin-top:10px">حفظ هذه الصفحة</button>
       </div>
 
       <div class="sub-card">
-        <strong>رسالة الترحيب / التذكير عند الاقتراب (300m)</strong>
-        <input id="nearMsgAr" type="text" placeholder="رسالة القرب (عربي)" style="margin-top:8px" />
-        <input id="nearMsgTr" type="text" placeholder="Yakınlık mesajı (Türkçe)" />
-        <button type="button" class="ok" id="saveCmsBtn">حفظ التعديلات</button>
+        <strong>رسالة الترحيب (تظهر مرة واحدة عند الاقتراب 300m)</strong>
+        <input id="nearMsgAr" type="text" placeholder="رسالة لطيفة بالعربي" style="margin-top:8px" />
+        <input id="nearMsgTr" type="text" placeholder="Nazik karşılama mesajı (Türkçe)" />
+        <button type="button" class="ghost" id="saveNearMsgBtn">حفظ رسالة الترحيب</button>
       </div>
 
       <div class="sub-card">
-        <strong>موقع المحل (لتنبيه الزبون عند الاقتراب)</strong>
+        <strong>موقع المحل</strong>
         <div class="grid2" style="margin-top:8px">
-          <input id="shopLatInp" type="number" step="any" placeholder="Latitude (مثال: 37.1591)" style="margin-bottom:0" />
-          <input id="shopLngInp" type="number" step="any" placeholder="Longitude (مثال: 38.7969)" style="margin-bottom:0" />
+          <input id="shopLatInp" type="number" step="any" placeholder="Latitude" style="margin-bottom:0" />
+          <input id="shopLngInp" type="number" step="any" placeholder="Longitude" style="margin-bottom:0" />
         </div>
         <div class="grid2" style="margin-top:8px">
-          <button type="button" class="ghost" id="useMyLocBtn">📍 تحديد من موقعي الحالي</button>
-          <button type="button" class="ok" id="saveShopLocBtn">حفظ موقع المحل</button>
+          <button type="button" class="ghost" id="useMyLocBtn">📍 موقعي الحالي</button>
+          <button type="button" class="ok" id="saveShopLocBtn">حفظ الموقع</button>
         </div>
       </div>
       <div class="msg" id="cmsMsg"></div>
@@ -139,24 +142,29 @@
       <div class="hint" id="iosInstallHint">على الآيفون: جرّب من القائمة «إضافة إلى الشاشة الرئيسية»؛ وإذا لم يظهر افتح الرابط في Safari.</div>
     </div>
 
-    <div class="tabs">
+    <div class="tabs" id="mainTabs">
       <button type="button" id="tabClient">الزبون</button>
       <button type="button" class="ghost" id="tabBarber">الحلاق</button>
     </div>
 
-    <section id="customPageCard" class="card hide">
+    <section id="standalonePageView" class="card hide">
       <div class="row">
-        <h2 id="customPageTitle" style="margin:0;font-size:1.08rem;color:var(--acc)"></h2>
-        <button type="button" class="ghost" id="backHomeBtn" style="width:auto;padding:6px 12px;font-size:.85rem">1. الصفحة الرئيسية</button>
+        <h2 id="pageViewTitle" style="margin:0;font-size:1.15rem;color:var(--acc)"></h2>
+        <button type="button" class="ghost" id="backToQueueBtn" style="width:auto;padding:7px 12px;font-size:.86rem">← الدور والولاء</button>
       </div>
-      <div id="customPageBody" class="hint" style="font-size:.96rem;color:var(--txt);white-space:pre-line;margin-top:10px"></div>
-      <div id="customPageItems"></div>
+      <div id="pageViewBody" class="hint" style="font-size:.98rem;color:var(--txt);white-space:pre-line;margin-top:12px"></div>
+      <div id="pageViewItems"></div>
     </section>
 
     <main id="clientView">
       <div id="nearBanner" class="turn-banner near hide">
-        <div class="turn-title" id="nearTitle"></div>
-        <div class="turn-sub" id="nearSub"></div>
+        <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
+          <div style="flex:1;min-width:0">
+            <div class="turn-title" id="nearTitle"></div>
+            <div class="turn-sub" id="nearSub"></div>
+          </div>
+          <button type="button" class="ghost" id="hideNearBtn" style="width:auto;flex-shrink:0;padding:6px 10px;font-size:.8rem">✕</button>
+        </div>
       </div>
 
       <div id="myTurnBanner" class="turn-banner wait hide">
@@ -227,10 +235,7 @@
           </div>
         </div>
 
-        <div class="card">
-          <strong id="lblSubRequests">طلبات الاشتراك المعلقة</strong>
-          <div id="subRequestsList"></div>
-        </div>
+        <div class="card"><strong id="lblSubRequests">طلبات الاشتراك المعلقة</strong><div id="subRequestsList"></div></div>
 
         <div class="card">
           <strong id="lblBarberLoyalty">ولاء أصحاب الاشتراك (4 + 1 مجانية)</strong>
@@ -259,33 +264,28 @@
 
   <script>
     (function () {
-      const ROW_ID = "karizma";
-      const AVG_MIN = 20;
-      const PIN = "7931";
-      const FREE_AFTER = 4;
-      const NEAR_RADIUS_M = 300;
+      const ROW_ID = "karizma", AVG_MIN = 20, PIN = "7931", FREE_AFTER = 4, NEAR_RADIUS_M = 300;
       const DEFAULT_URL = "https://xdfsapltqdlhbxyhowbk.supabase.co";
       const DEFAULT_KEY = "sb_publishable_DNkcuZB3RYQxJn9uHy7lig_IGZa9fK4";
 
       const DEFAULT_PAGES = {
-        home: { titleAr: "أهلاً بك في Karizma", titleTr: "Karizma'ya Hoş Geldiniz", bodyAr: "نظام الدور والولاء 4+1 مجانية.", bodyTr: "Sıra ve 4+1 ücretsiz sadakat sistemi.", items: [] },
-        offers: { titleAr: "العروض", titleTr: "Kampanyalar", bodyAr: "أحدث عروض الحلاقة والعناية.", bodyTr: "Güncel tıraş ve bakım kampanyaları.", items: [] },
-        news: { titleAr: "جديدنا", titleTr: "Yenilikler", bodyAr: "كل جديد في الصالون.", bodyTr: "Salonumuzdaki yenilikler.", items: [] },
-        contact: { titleAr: "تواصل معنا", titleTr: "İletişim", bodyAr: "شانلي أورفة — Karizma Erkek Kuaförü", bodyTr: "Şanlıurfa — Karizma Erkek Kuaförü", items: [] }
+        home: { titleAr: "1. الصفحة الرئيسية", titleTr: "1. Ana Sayfa", bodyAr: "أهلاً بك في Karizma Erkek Kuaförü.", bodyTr: "Karizma Erkek Kuaförü'ne hoş geldiniz.", items: [] },
+        offers: { titleAr: "2. العروض", titleTr: "2. Kampanyalar", bodyAr: "عروضنا الحالية لزبائننا.", bodyTr: "Güncel kampanyalarımız.", items: [] },
+        news: { titleAr: "3. جديدنا", titleTr: "3. Yenilikler", bodyAr: "أحدث الخدمات والأخبار.", bodyTr: "En yeni hizmetlerimiz.", items: [] },
+        contact: { titleAr: "4. تواصل معنا", titleTr: "4. İletişim", bodyAr: "شانلي أورفة — Karizma Erkek Kuaförü", bodyTr: "Şanlıurfa — Karizma Erkek Kuaförü", items: [] }
       };
 
-      let lang = "ar", activePage = "home", soundOn = true, audioCtx = null;
-      let lastNotifiedTurn = 0, lastSoonAlertKey = "", lastStepAlertKey = "", lastStampSeen = -1, nearAlerted = false;
-      let watchId = null, deferredInstall = null;
-      let draftItems = [];
+      let lang = "ar", activeStandalonePage = "", activeEditPage = "home", soundOn = true, audioCtx = null;
+      let lastNotifiedTurn = 0, lastSoonAlertKey = "", lastStepAlertKey = "", lastStampSeen = -1;
+      let watchId = null, deferredInstall = null, draftItems = [];
 
       let state = {
         current: 0, lastIssued: 0, waiting: [], pending: [], subRequests: [], subscribers: {},
         pages: JSON.parse(JSON.stringify(DEFAULT_PAGES)),
         shopLocation: { lat: 37.1591, lng: 38.7969 },
         welcomeAlert: {
-          ar: "أهلاً بك في Karizma! لا تنسَ تأكيد دورك أو ختم بطاقة الولاء.",
-          tr: "Karizma'ya hoş geldiniz! Sıranızı veya sadakat damganızı kontrol edin."
+          ar: "أهلاً بك في صالون Karizma! يسعدنا وجودك، تفضّل واطمئن على دورك.",
+          tr: "Karizma'ya hoş geldiniz! Sizi görmek güzel, sıranızı kontrol edebilirsiniz."
         }
       };
       const $ = (id) => document.getElementById(id);
@@ -294,8 +294,8 @@
         ar: {
           local: "وضع محلي", live: "متصل مباشر", clientTab: "الزبون", barberTab: "الحلاق",
           navHome: "1. الصفحة الرئيسية", navOffers: "2. العروض", navNews: "3. جديدنا", navContact: "4. تواصل معنا",
-          cur: "الدور الحالي", wait: "الانتظار", minSuffix: "د", subBox: "اشتراك الولاء (4+1 مجانية)",
-          notSub: "غير مشترك", pendingSub: "بانتظار الموافقة", activeSub: "اشتراك نشط",
+          backQueue: "← الدور والولاء", cur: "الدور الحالي", wait: "الانتظار", minSuffix: "د",
+          subBox: "اشتراك الولاء (4+1 مجانية)", notSub: "غير مشترك", pendingSub: "بانتظار الموافقة", activeSub: "اشتراك نشط",
           subNamePlaceholder: "اسم المشترك / Abone adı", subPhonePlaceholder: "رقم الهاتف / Telefon",
           reqSubBtn: "طلب اشتراك (بانتظار موافقة الحلاق)", subPlaceholder: "رقم الاشتراك (مثال: K-1042)", saveSub: "تحقق",
           namePlaceholder: "الاسم / Adınız", bookBtn: "طلب رقم دور", waitList: "قائمة الانتظار", noWait: "لا يوجد منتظرون",
@@ -312,8 +312,8 @@
         tr: {
           local: "Yerel mod", live: "Canlı bağlı", clientTab: "Müşteri", barberTab: "Berber",
           navHome: "1. Ana Sayfa", navOffers: "2. Kampanyalar", navNews: "3. Yenilikler", navContact: "4. İletişim",
-          cur: "Sıra", wait: "Bekleme", minSuffix: "dk", subBox: "Sadakat Aboneliği (4+1 Ücretsiz)",
-          notSub: "Abone değil", pendingSub: "Onay bekleniyor", activeSub: "Aktif abone",
+          backQueue: "← Sıra ve Sadakat", cur: "Sıra", wait: "Bekleme", minSuffix: "dk",
+          subBox: "Sadakat Aboneliği (4+1 Ücretsiz)", notSub: "Abone değil", pendingSub: "Onay bekleniyor", activeSub: "Aktif abone",
           subNamePlaceholder: "Abone adı / اسم المشترك", subPhonePlaceholder: "Telefon / رقم الهاتف",
           reqSubBtn: "Abonelik İste (Berber Onaylı)", subPlaceholder: "Abone kodu (ör. K-1042)", saveSub: "Kontrol",
           namePlaceholder: "Adınız / الاسم", bookBtn: "Sıra Al", waitList: "Bekleme Listesi", noWait: "Bekleyen yok",
@@ -404,31 +404,43 @@
       }
 
       function setDrawer(open) { $("sideDrawer").classList.toggle("hide", !open); $("drawerBackdrop").classList.toggle("hide", !open); }
-      function switchPage(page) {
-        activePage = page;
-        ["home", "offers", "news", "contact"].forEach((p) => document.querySelector(`.drawer-item[data-page="${p}"]`)?.classList.toggle("active", p === page));
-        const isHome = page === "home";
-        $("customPageCard").classList.toggle("hide", isHome);
-        if (!isHome) {
-          const pData = state.pages[page] || DEFAULT_PAGES[page];
-          $("customPageTitle").textContent = lang === "ar" ? pData.titleAr : pData.titleTr;
-          $("customPageBody").textContent = lang === "ar" ? pData.bodyAr : pData.bodyTr;
-          $("customPageItems").innerHTML = (pData.items || []).map((it) => `
-            <div class="sub-card">
-              <strong>${lang === "ar" ? (it.titleAr || it.titleTr || "") : (it.titleTr || it.titleAr || "")}</strong>
-              <div class="hint" style="color:var(--txt);white-space:pre-line">${lang === "ar" ? (it.descAr || it.descTr || "") : (it.descTr || it.descAr || "")}</div>
-              ${it.img ? `<img class="page-img" src="${it.img}" alt="" />` : ""}
-            </div>`).join("");
-        }
+
+      function openStandalonePage(pageKey) {
+        activeStandalonePage = pageKey;
+        ["home", "offers", "news", "contact"].forEach((p) => document.querySelector(`.drawer-item[data-page="${p}"]`)?.classList.toggle("active", p === pageKey));
+        $("mainTabs").classList.add("hide");
+        $("clientView").classList.add("hide");
+        $("barberView").classList.add("hide");
+        $("standalonePageView").classList.remove("hide");
+
+        const pData = state.pages[pageKey] || DEFAULT_PAGES[pageKey];
+        $("pageViewTitle").textContent = (lang === "ar" ? pData.titleAr : pData.titleTr) || I18N[lang][`nav${pageKey[0].toUpperCase() + pageKey.slice(1)}`];
+        $("pageViewBody").textContent = lang === "ar" ? pData.bodyAr : pData.bodyTr;
+        $("pageViewItems").innerHTML = (pData.items || []).map((it) => `
+          <div class="sub-card">
+            <strong>${lang === "ar" ? (it.titleAr || it.titleTr || "") : (it.titleTr || it.titleAr || "")}</strong>
+            <div class="hint" style="color:var(--txt);white-space:pre-line">${lang === "ar" ? (it.descAr || it.descTr || "") : (it.descTr || it.descAr || "")}</div>
+            ${it.img ? `<img class="page-img" src="${it.img}" alt="" />` : ""}
+          </div>`).join("");
+        setDrawer(false);
+      }
+
+      function closeStandalonePage() {
+        activeStandalonePage = "";
+        document.querySelectorAll(".drawer-item").forEach((b) => b.classList.remove("active"));
+        $("standalonePageView").classList.add("hide");
+        $("mainTabs").classList.remove("hide");
+        $("clientView").classList.remove("hide");
+        $("tabClient").classList.remove("ghost");
+        $("tabBarber").classList.add("ghost");
         setDrawer(false);
       }
 
       function applyLanguageUI() {
         const t = I18N[lang];
-        document.documentElement.lang = lang;
-        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
         $("navHome").textContent = t.navHome; $("navOffers").textContent = t.navOffers; $("navNews").textContent = t.navNews; $("navContact").textContent = t.navContact;
-        $("backHomeBtn").textContent = t.navHome;
+        $("backToQueueBtn").textContent = t.backQueue; $("drawerQueueBtn").textContent = t.backQueue;
         $("tabClient").textContent = t.clientTab; $("tabBarber").textContent = t.barberTab;
         $("lblCur").textContent = t.cur; $("lblWait").textContent = t.wait; $("lblSubBox").textContent = t.subBox;
         $("subNameInp").placeholder = t.subNamePlaceholder; $("subPhoneInp").placeholder = t.subPhonePlaceholder;
@@ -485,13 +497,14 @@
         watchId = navigator.geolocation.watchPosition(
           (pos) => {
             const dist = Math.round(distanceMeters(pos.coords.latitude, pos.coords.longitude, Number(state.shopLocation.lat), Number(state.shopLocation.lng)));
-            const banner = $("nearBanner");
-            if (dist <= NEAR_RADIUS_M) {
-              banner.classList.remove("hide");
-              $("nearTitle").textContent = lang === "ar" ? `📍 أهلاً بك! (${dist} متر)` : `📍 Hoş geldiniz! (${dist} m)`;
-              $("nearSub").textContent = (lang === "ar" ? state.welcomeAlert.ar : state.welcomeAlert.tr) || (lang === "ar" ? "أنت قريب من المحل!" : "Dükkana yaklaştınız!");
-              if (!nearAlerted) { nearAlerted = true; beep("near"); }
-            } else { nearAlerted = false; banner.classList.add("hide"); }
+            const alreadyShown = localStorage.getItem("kz_welcome_shown_v1") === "1";
+            if (dist <= NEAR_RADIUS_M && !alreadyShown) {
+              localStorage.setItem("kz_welcome_shown_v1", "1");
+              $("nearBanner").classList.remove("hide");
+              $("nearTitle").textContent = lang === "ar" ? "📍 أهلاً بك في Karizma!" : "📍 Karizma'ya hoş geldiniz!";
+              $("nearSub").textContent = (lang === "ar" ? state.welcomeAlert.ar : state.welcomeAlert.tr) || (lang === "ar" ? "أهلاً بك، نتمنى لك حلاقة مميزة." : "Hoş geldiniz, keyifli bir tıraş dileriz.");
+              beep("near");
+            }
           },
           () => {},
           { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
@@ -506,8 +519,7 @@
           banner.className = "turn-banner ready";
           title.textContent = lang === "ar" ? `🎉 دورك جاهز الآن (#${myTicket})` : `🎉 Sıranız geldi (#${myTicket})`;
           sub.textContent = lang === "ar" ? `تفضّل على الكرسي${myName ? " يا " + myName : ""}.` : `Koltuğa geçebilirsiniz${myName ? " " + myName : ""}.`;
-          if (lastNotifiedTurn !== myTicket) { lastNotifiedTurn = myTicket; beep("turn"); }
-          return;
+          if (lastNotifiedTurn !== myTicket) { lastNotifiedTurn = myTicket; beep("turn"); } return;
         }
         if (myTicket > 0) {
           const pos = waiting.findIndex((w) => Number(w.ticket) === myTicket);
@@ -542,7 +554,7 @@
         $("clientList").innerHTML = listHtml; $("barberList").innerHTML = listHtml;
         $("pendingList").innerHTML = (state.pending || []).length ? state.pending.map((p) => `<div class="item"><span>${p.name}</span><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" class="ok" style="width:auto;padding:6px 10px" data-ok="${p.id}">✓</button><button type="button" class="bad" style="width:auto;padding:6px 10px" data-no="${p.id}">✕</button></div></div>`).join("") : `<div class="item"><span>${t.noPending}</span></div>`;
         renderLoyalty(); renderBarberSubscribers(); renderTurnBanner();
-        if (activePage !== "home") switchPage(activePage);
+        if (activeStandalonePage) openStandalonePage(activeStandalonePage);
       }
 
       async function pullRemote() {
@@ -580,8 +592,11 @@
           </div>`).join("");
       }
 
-      function fillModal() {
-        const key = $("cmsPageSelect").value, p = state.pages[key] || DEFAULT_PAGES[key];
+      function loadEditTab(key) {
+        activeEditPage = key;
+        document.querySelectorAll(".edit-tab").forEach((b) => b.classList.toggle("ghost", b.dataset.editPage !== key));
+        const p = state.pages[key] || DEFAULT_PAGES[key];
+        $("editSectionLabel").textContent = p.titleAr || DEFAULT_PAGES[key].titleAr;
         $("cmsTitleAr").value = p.titleAr || ""; $("cmsTitleTr").value = p.titleTr || "";
         $("cmsBodyAr").value = p.bodyAr || ""; $("cmsBodyTr").value = p.bodyTr || "";
         draftItems = JSON.parse(JSON.stringify(p.items || []));
@@ -593,8 +608,7 @@
       function init() {
         loadLocal();
         const activeMem = getActiveMemberId(); if (activeMem) $("subCodeInp").value = activeMem;
-        render();
-        startProximityWatch();
+        render(); startProximityWatch();
 
         window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; $("installRow").classList.remove("hide"); });
         $("installBtn").onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $("installRow").classList.add("hide"); };
@@ -604,20 +618,21 @@
         window.addEventListener("pageshow", pullRemote);
 
         $("menuBtn").onclick = () => setDrawer(true); $("closeDrawerBtn").onclick = () => setDrawer(false); $("drawerBackdrop").onclick = () => setDrawer(false);
-        $("backHomeBtn").onclick = () => switchPage("home");
-        document.querySelectorAll(".drawer-item").forEach((b) => { b.onclick = () => switchPage(b.dataset.page); });
+        $("backToQueueBtn").onclick = closeStandalonePage; $("drawerQueueBtn").onclick = closeStandalonePage;
+        document.querySelectorAll(".drawer-item").forEach((b) => { b.onclick = () => openStandalonePage(b.dataset.page); });
 
-        $("locBtn").onclick = startProximityWatch;
+        $("hideNearBtn").onclick = () => $("nearBanner").classList.add("hide");
+        $("locBtn").onclick = () => { localStorage.removeItem("kz_welcome_shown_v1"); startProximityWatch(); };
         $("clearTurnBtn").onclick = () => { localStorage.removeItem("kz_my_ticket"); localStorage.removeItem("kz_my_req_id"); localStorage.removeItem("kz_my_name"); lastNotifiedTurn = 0; lastSoonAlertKey = ""; lastStepAlertKey = ""; renderTurnBanner(); };
         $("sndBtn").onclick = () => { soundOn = !soundOn; if (soundOn) beep("req"); render(); };
         $("langBtn").onclick = () => { lang = lang === "ar" ? "tr" : "ar"; render(); };
-        $("tabClient").onclick = () => { $("clientView").classList.remove("hide"); $("barberView").classList.add("hide"); $("tabClient").classList.remove("ghost"); $("tabBarber").classList.add("ghost"); };
-        $("tabBarber").onclick = () => { $("clientView").classList.add("hide"); $("barberView").classList.remove("hide"); $("tabBarber").classList.remove("ghost"); $("tabClient").classList.add("ghost"); const cfg = getCfg(); $("sbUrlInp").value = cfg.url; $("sbKeyInp").value = cfg.key; pullRemote(); };
+        $("tabClient").onclick = () => { closeStandalonePage(); $("clientView").classList.remove("hide"); $("barberView").classList.add("hide"); $("tabClient").classList.remove("ghost"); $("tabBarber").classList.add("ghost"); };
+        $("tabBarber").onclick = () => { closeStandalonePage(); $("clientView").classList.add("hide"); $("barberView").classList.remove("hide"); $("tabBarber").classList.remove("ghost"); $("tabClient").classList.add("ghost"); const cfg = getCfg(); $("sbUrlInp").value = cfg.url; $("sbKeyInp").value = cfg.key; pullRemote(); };
 
         $("pinBtn").onclick = () => { if ($("pinInp").value.trim() === PIN) { $("pinCard").classList.add("hide"); $("barberControls").classList.remove("hide"); pullRemote(); } else $("pinMsg").textContent = I18N[lang].badPin; };
-        $("openEditorBtn").onclick = () => { fillModal(); $("cmsMsg").textContent = ""; $("editorModal").classList.remove("hide"); };
+        $("openEditorBtn").onclick = () => { loadEditTab("home"); $("cmsMsg").textContent = ""; $("editorModal").classList.remove("hide"); };
         $("closeModalBtn").onclick = () => $("editorModal").classList.add("hide");
-        $("cmsPageSelect").onchange = fillModal;
+        document.querySelectorAll(".edit-tab").forEach((b) => { b.onclick = () => loadEditTab(b.dataset.editPage); });
         $("addGalleryItemBtn").onclick = () => { draftItems.push({ titleAr: "", titleTr: "", descAr: "", descTr: "", img: "" }); renderGalleryEditor(); };
 
         $("galleryEditorList").addEventListener("input", (e) => {
@@ -632,9 +647,12 @@
         });
 
         $("saveCmsBtn").onclick = () => {
-          const key = $("cmsPageSelect").value;
-          state.pages[key] = { titleAr: $("cmsTitleAr").value.trim(), titleTr: $("cmsTitleTr").value.trim(), bodyAr: $("cmsBodyAr").value.trim(), bodyTr: $("cmsBodyTr").value.trim(), items: draftItems };
+          state.pages[activeEditPage] = { titleAr: $("cmsTitleAr").value.trim(), titleTr: $("cmsTitleTr").value.trim(), bodyAr: $("cmsBodyAr").value.trim(), bodyTr: $("cmsBodyTr").value.trim(), items: draftItems };
+          $("cmsMsg").textContent = I18N[lang].saved; pushRemote("cmsMsg");
+        };
+        $("saveNearMsgBtn").onclick = () => {
           state.welcomeAlert = { ar: $("nearMsgAr").value.trim(), tr: $("nearMsgTr").value.trim() };
+          localStorage.removeItem("kz_welcome_shown_v1");
           $("cmsMsg").textContent = I18N[lang].saved; pushRemote("cmsMsg");
         };
         $("useMyLocBtn").onclick = () => {
@@ -644,7 +662,7 @@
         $("saveShopLocBtn").onclick = () => {
           const lat = Number($("shopLatInp").value), lng = Number($("shopLngInp").value);
           if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-          state.shopLocation = { lat, lng }; nearAlerted = false;
+          state.shopLocation = { lat, lng }; localStorage.removeItem("kz_welcome_shown_v1");
           $("cmsMsg").textContent = I18N[lang].saved; pushRemote("cmsMsg"); startProximityWatch();
         };
 
@@ -662,8 +680,7 @@
         $("resetBtn").onclick = () => { state = normalizeState({ subscribers: state.subscribers, subRequests: state.subRequests, pages: state.pages, shopLocation: state.shopLocation, welcomeAlert: state.welcomeAlert }); lastNotifiedTurn = 0; lastSoonAlertKey = ""; lastStepAlertKey = ""; pushRemote("barberMsg"); };
         $("saveSbBtn").onclick = () => { localStorage.setItem("kz_url", $("sbUrlInp").value.trim()); localStorage.setItem("kz_key", cleanKey($("sbKeyInp").value)); $("barberMsg").textContent = I18N[lang].saved; pullRemote(); };
 
-        pullRemote();
-        setInterval(pullRemote, 4000);
+        pullRemote(); setInterval(pullRemote, 4000);
       }
 
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
