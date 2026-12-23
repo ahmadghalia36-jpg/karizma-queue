@@ -22,6 +22,7 @@
     h1{margin:0;font-size:1.12rem;color:var(--acc);line-height:1.3}
     .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.78rem;background:rgba(245,158,11,.15);color:#fcd34d;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
     .badge.ok{background:rgba(16,185,129,.16);color:#6ee7b7}
+    .badge.sky{background:rgba(56,189,248,.16);color:#7dd3fc}
     button,input,textarea{width:100%;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--bdr);font-size:.94rem;touch-action:manipulation}
     input,textarea{background:var(--card2);color:var(--txt);margin-bottom:8px;unicode-bidi:plaintext}
     textarea{min-height:76px;resize:vertical}
@@ -46,8 +47,15 @@
     .stamp{background:var(--card2);border:1px dashed var(--bdr);border-radius:12px;padding:10px 4px;text-align:center;font-weight:800;font-size:.85rem;color:var(--mut)}
     .stamp.done{border-style:solid;border-color:var(--acc);background:rgba(245,158,11,.18);color:var(--acc)}
     .stamp.free{border-style:solid;border-color:var(--ok);background:rgba(16,185,129,.18);color:#6ee7b7}
-    .page-img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid var(--bdr);margin-top:10px}
+    .gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+    .showcase-card{background:var(--card2);border:1px solid var(--bdr);border-radius:14px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+    .showcase-media{position:relative;aspect-ratio:16/10;background:#090f1c;overflow:hidden}
+    .showcase-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+    .showcase-card:hover .showcase-media img{transform:scale(1.04)}
+    .showcase-body{padding:12px}
+    .page-img{width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid var(--bdr);margin-top:8px}
     .sub-card{background:var(--card2);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-top:10px}
+    .confirm-box{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-radius:12px;padding:11px;margin-top:8px}
     .drawer-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.68);z-index:90}
     .drawer{position:fixed;top:0;inset-inline-start:0;width:min(300px,84vw);height:100vh;background:var(--card);border-inline-end:1px solid var(--bdr);padding:18px;z-index:100;display:flex;flex-direction:column;gap:8px}
     .drawer-item{text-align:start;background:var(--card2);color:var(--txt);border:1px solid var(--bdr);padding:12px 14px;border-radius:12px}
@@ -149,11 +157,14 @@
 
     <section id="standalonePageView" class="card hide">
       <div class="row">
-        <h2 id="pageViewTitle" style="margin:0;font-size:1.15rem;color:var(--acc)"></h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 id="pageViewTitle" style="margin:0;font-size:1.15rem;color:var(--acc)"></h2>
+          <span class="badge sky" id="pageViewTag"></span>
+        </div>
         <button type="button" class="ghost" id="backToQueueBtn" style="width:auto;padding:7px 12px;font-size:.86rem">← الدور والولاء</button>
       </div>
       <div id="pageViewBody" class="hint" style="font-size:.98rem;color:var(--txt);white-space:pre-line;margin-top:12px"></div>
-      <div id="pageViewItems"></div>
+      <div id="pageViewItems" class="gallery-grid"></div>
     </section>
 
     <main id="clientView">
@@ -249,6 +260,13 @@
             <button type="button" class="ghost" id="updateSubInfoBtn">حفظ تعديل المشترك</button>
             <button type="button" class="bad" id="deleteSubBtn">حذف الاشتراك</button>
           </div>
+          <div id="confirmDeleteBox" class="confirm-box hide">
+            <div id="confirmDeleteText" style="font-size:.9rem;font-weight:700;margin-bottom:8px"></div>
+            <div class="grid2">
+              <button type="button" class="bad" id="confirmDeleteYes">نعم، احذف</button>
+              <button type="button" class="ghost" id="confirmDeleteNo">إلغاء</button>
+            </div>
+          </div>
           <div class="grid2" style="margin-top:8px">
             <button type="button" id="toggleSubBtn">تفعيل / إلغاء اشتراك</button>
             <button type="button" class="ok" id="addStampBtn">+1 ختم حلاقة</button>
@@ -285,7 +303,7 @@
 
       let lang = "ar", activeStandalonePage = "", activeEditPage = "home", soundOn = true, audioCtx = null;
       let lastNotifiedTurn = 0, lastSoonAlertKey = "", lastStepAlertKey = "", lastStampSeen = -1;
-      let watchId = null, deferredInstall = null, draftItems = [];
+      let watchId = null, deferredInstall = null, draftItems = [], pendingDeleteCode = "";
 
       let state = {
         current: 0, lastIssued: 0, waiting: [], pending: [], subRequests: [], subscribers: {},
@@ -302,6 +320,7 @@
         ar: {
           local: "وضع محلي", live: "متصل مباشر", clientTab: "الزبون", barberTab: "الحلاق",
           navHome: "1. الصفحة الرئيسية", navOffers: "2. العروض", navNews: "3. جديدنا", navContact: "4. تواصل معنا",
+          tagOffers: "عروض مميزة", tagNews: "جديد الصالون", tagContact: "معلومات التواصل",
           backQueue: "← الدور والولاء", cur: "الدور الحالي", wait: "الانتظار", minSuffix: "د", subBox: "اشتراك الولاء (4+1 مجانية)",
           notSub: "غير مشترك", pendingSub: "بانتظار الموافقة", activeSub: "اشتراك نشط",
           subNamePlaceholder: "اسم المشترك / Abone adı", subPhonePlaceholder: "رقم الهاتف / Telefon",
@@ -313,13 +332,14 @@
           nextBtn: "التالي (+1)", resetBtn: "تصفير", subRequests: "طلبات الاشتراك المعلقة", noSubRequests: "لا توجد طلبات اشتراك",
           barberLoyalty: "ولاء أصحاب الاشتراك (4 + 1 مجانية)", searchSub: "🔍 بحث بالكود أو الاسم أو الهاتف...",
           barberSubPlaceholder: "رقم اشتراك الزبون (مثال: K-1042)", updateSubInfo: "حفظ تعديل المشترك", deleteSub: "حذف الاشتراك",
-          toggleSub: "تفعيل / إلغاء اشتراك", addStamp: "+1 ختم حلاقة", resetStamp: "تصفير أختام المشترك",
-          pendingTitle: "الطلبات المعلقة", noPending: "لا توجد طلبات", barberWaitTitle: "المنتظرون",
-          saveSb: "حفظ الربط", saved: "تم الحفظ", sentReq: "تم إرسال طلبك، بانتظار موافقة الحلاق."
+          confirmYes: "نعم، احذف", confirmNo: "إلغاء", toggleSub: "تفعيل / إلغاء اشتراك",
+          addStamp: "+1 ختم حلاقة", resetStamp: "تصفير أختام المشترك", pendingTitle: "الطلبات المعلقة", noPending: "لا توجد طلبات",
+          barberWaitTitle: "المنتظرون", saveSb: "حفظ الربط", saved: "تم الحفظ", sentReq: "تم إرسال طلبك، بانتظار موافقة الحلاق."
         },
         tr: {
           local: "Yerel mod", live: "Canlı bağlı", clientTab: "Müşteri", barberTab: "Berber",
           navHome: "1. Ana Sayfa", navOffers: "2. Kampanyalar", navNews: "3. Yenilikler", navContact: "4. İletişim",
+          tagOffers: "Özel Kampanya", tagNews: "Salon Yeniliği", tagContact: "İletişim Bilgisi",
           backQueue: "← Sıra ve Sadakat", cur: "Sıra", wait: "Bekleme", minSuffix: "dk", subBox: "Sadakat Aboneliği (4+1 Ücretsiz)",
           notSub: "Abone değil", pendingSub: "Onay bekleniyor", activeSub: "Aktif abone",
           subNamePlaceholder: "Abone adı / اسم المشترك", subPhonePlaceholder: "Telefon / رقم الهاتف",
@@ -331,9 +351,9 @@
           nextBtn: "Sıradaki (+1)", resetBtn: "Sıfırla", subRequests: "Bekleyen Abonelik İstekleri", noSubRequests: "Abonelik isteği yok",
           barberLoyalty: "Abone Sadakat Yönetimi (4 + 1 Ücretsiz)", searchSub: "🔍 Kod, ad veya telefon ara...",
           barberSubPlaceholder: "Abone kodu (ör. K-1042)", updateSubInfo: "Aboneyi Güncelle", deleteSub: "Aboneliği Sil",
-          toggleSub: "Abonelik Aç / Kapat", addStamp: "+1 Tıraş Damgası", resetStamp: "Damgaları Sıfırla",
-          pendingTitle: "Bekleyen İstekler", noPending: "İstek yok", barberWaitTitle: "Bekleyenler",
-          saveSb: "Bağlantıyı Kaydet", saved: "Kaydedildi", sentReq: "İsteğiniz gönderildi, onay bekleniyor."
+          confirmYes: "Evet, Sil", confirmNo: "İptal", toggleSub: "Abonelik Aç / Kapat",
+          addStamp: "+1 Tıraş Damgası", resetStamp: "Damgaları Sıfırla", pendingTitle: "Bekleyen İstekler", noPending: "İstek yok",
+          barberWaitTitle: "Bekleyenler", saveSb: "Bağlantıyı Kaydet", saved: "Kaydedildi", sentReq: "İsteğiniz gönderildi, onay bekleniyor."
         }
       };
 
@@ -394,19 +414,13 @@
 
       async function requestNotifyPermission() {
         if (!("Notification" in window)) return;
-        if (Notification.permission === "default") {
-          try { await Notification.requestPermission(); } catch (_) {}
-        }
+        if (Notification.permission === "default") { try { await Notification.requestPermission(); } catch (_) {} }
       }
-
       async function triggerSystemNotification(title, body) {
         if (!("Notification" in window) || Notification.permission !== "granted") return;
         try {
           const reg = await navigator.serviceWorker?.getRegistration();
-          if (reg && typeof reg.showNotification === "function") {
-            await reg.showNotification(title, { body, tag: "karizma-welcome", renotify: false });
-            return;
-          }
+          if (reg && typeof reg.showNotification === "function") { await reg.showNotification(title, { body, tag: "karizma-welcome", renotify: false }); return; }
         } catch (_) {}
         try { new Notification(title, { body, tag: "karizma-welcome" }); } catch (_) {}
       }
@@ -431,37 +445,36 @@
       }
 
       function setDrawer(open) { $("sideDrawer").classList.toggle("hide", !open); $("drawerBackdrop").classList.toggle("hide", !open); }
-
       function closeStandalonePage() {
         activeStandalonePage = "";
         document.querySelectorAll(".drawer-item").forEach((b) => b.classList.remove("active"));
-        $("standalonePageView").classList.add("hide");
-        $("mainTabs").classList.remove("hide");
-        $("clientView").classList.remove("hide");
-        $("barberView").classList.add("hide");
-        $("tabClient").classList.remove("ghost");
-        $("tabBarber").classList.add("ghost");
+        $("standalonePageView").classList.add("hide"); $("mainTabs").classList.remove("hide");
+        $("clientView").classList.remove("hide"); $("barberView").classList.add("hide");
+        $("tabClient").classList.remove("ghost"); $("tabBarber").classList.add("ghost");
         setDrawer(false);
       }
 
       function openStandalonePage(pageKey) {
         if (pageKey === "home") { closeStandalonePage(); return; }
         activeStandalonePage = pageKey;
+        const t = I18N[lang];
         ["home", "offers", "news", "contact"].forEach((p) => document.querySelector(`.drawer-item[data-page="${p}"]`)?.classList.toggle("active", p === pageKey));
-        $("mainTabs").classList.add("hide");
-        $("clientView").classList.add("hide");
-        $("barberView").classList.add("hide");
+        $("mainTabs").classList.add("hide"); $("clientView").classList.add("hide"); $("barberView").classList.add("hide");
         $("standalonePageView").classList.remove("hide");
 
         const pData = state.pages[pageKey] || DEFAULT_PAGES[pageKey];
-        $("pageViewTitle").textContent = (lang === "ar" ? pData.titleAr : pData.titleTr) || I18N[lang][`nav${pageKey[0].toUpperCase() + pageKey.slice(1)}`];
+        $("pageViewTitle").textContent = (lang === "ar" ? pData.titleAr : pData.titleTr) || t[`nav${pageKey[0].toUpperCase() + pageKey.slice(1)}`];
+        $("pageViewTag").textContent = pageKey === "offers" ? t.tagOffers : (pageKey === "news" ? t.tagNews : t.tagContact);
         $("pageViewBody").textContent = lang === "ar" ? pData.bodyAr : pData.bodyTr;
+
         $("pageViewItems").innerHTML = (pData.items || []).map((it) => `
-          <div class="sub-card">
-            <strong>${lang === "ar" ? (it.titleAr || it.titleTr || "") : (it.titleTr || it.titleAr || "")}</strong>
-            <div class="hint" style="color:var(--txt);white-space:pre-line">${lang === "ar" ? (it.descAr || it.descTr || "") : (it.descTr || it.descAr || "")}</div>
-            ${it.img ? `<img class="page-img" src="${it.img}" alt="" />` : ""}
-          </div>`).join("");
+          <article class="showcase-card">
+            ${it.img ? `<div class="showcase-media"><img src="${it.img}" alt="" /></div>` : ""}
+            <div class="showcase-body">
+              <strong style="color:var(--acc)">${lang === "ar" ? (it.titleAr || it.titleTr || "") : (it.titleTr || it.titleAr || "")}</strong>
+              <div class="hint" style="color:var(--txt);white-space:pre-line;margin-top:6px">${lang === "ar" ? (it.descAr || it.descTr || "") : (it.descTr || it.descAr || "")}</div>
+            </div>
+          </article>`).join("");
         setDrawer(false);
       }
 
@@ -480,8 +493,8 @@
         $("nextBtn").textContent = t.nextBtn; $("resetBtn").textContent = t.resetBtn; $("lblSubRequests").textContent = t.subRequests;
         $("lblBarberLoyalty").textContent = t.barberLoyalty; $("subSearchInp").placeholder = t.searchSub;
         $("barberMemberInp").placeholder = t.barberSubPlaceholder; $("updateSubInfoBtn").textContent = t.updateSubInfo;
-        $("deleteSubBtn").textContent = t.deleteSub; $("toggleSubBtn").textContent = t.toggleSub;
-        $("addStampBtn").textContent = t.addStamp; $("resetStampBtn").textContent = t.resetStamp;
+        $("deleteSubBtn").textContent = t.deleteSub; $("confirmDeleteYes").textContent = t.confirmYes; $("confirmDeleteNo").textContent = t.confirmNo;
+        $("toggleSubBtn").textContent = t.toggleSub; $("addStampBtn").textContent = t.addStamp; $("resetStampBtn").textContent = t.resetStamp;
         $("lblPending").textContent = t.pendingTitle; $("lblBarberWait").textContent = t.barberWaitTitle; $("saveSbBtn").textContent = t.saveSb;
       }
 
@@ -516,9 +529,19 @@
             <span style="cursor:pointer" data-pick-sub="${code}"><strong>${code}</strong> — ${rec.name || ""} (${rec.phone || ""})</span>
             <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
               <span class="badge ${rec.active ? "ok" : ""}" style="margin-top:0">${rec.stamps || 0}/${FREE_AFTER}</span>
-              <button type="button" class="bad" style="width:auto;padding:5px 9px" data-del-sub="${code}">✕</button>
+              <button type="button" class="bad" style="width:auto;padding:5px 9px" data-ask-del-sub="${code}">✕</button>
             </div>
           </div>`).join("");
+      }
+
+      function askDeleteSubscriber(code) {
+        const clean = String(code || "").trim().toUpperCase();
+        if (!clean || !state.subscribers[clean]) return;
+        pendingDeleteCode = clean;
+        $("confirmDeleteText").textContent = lang === "ar"
+          ? `هل أنت متأكد من حذف الاشتراك ${clean} (${state.subscribers[clean].name || ""})؟`
+          : `${clean} aboneliğini silmek istediğinize emin misiniz?`;
+        $("confirmDeleteBox").classList.remove("hide");
       }
 
       function distanceMeters(lat1, lon1, lat2, lon2) {
@@ -538,11 +561,8 @@
               localStorage.setItem("kz_welcome_shown_v1", "1");
               const title = lang === "ar" ? "📍 أهلاً بك في Karizma!" : "📍 Karizma'ya hoş geldiniz!";
               const body = (lang === "ar" ? state.welcomeAlert.ar : state.welcomeAlert.tr) || (lang === "ar" ? "أهلاً بك، نتمنى لك حلاقة مميزة." : "Hoş geldiniz, keyifli bir tıraş dileriz.");
-              $("nearBanner").classList.remove("hide");
-              $("nearTitle").textContent = title;
-              $("nearSub").textContent = body;
-              beep("near");
-              triggerSystemNotification(title, body);
+              $("nearBanner").classList.remove("hide"); $("nearTitle").textContent = title; $("nearSub").textContent = body;
+              beep("near"); triggerSystemNotification(title, body);
             }
           },
           () => {},
@@ -622,7 +642,13 @@
       function renderGalleryEditor() {
         $("galleryEditorList").innerHTML = draftItems.map((it, idx) => `
           <div class="sub-card">
-            <div class="row" style="margin-bottom:6px"><strong>#${idx + 1}</strong><button type="button" class="bad" style="width:auto;padding:4px 10px" data-del-item="${idx}">حذف</button></div>
+            <div class="row" style="margin-bottom:6px">
+              <strong>#${idx + 1}</strong>
+              <div style="display:flex;gap:6px">
+                ${it.img ? `<button type="button" class="ghost" style="width:auto;padding:4px 10px" data-clear-img="${idx}">🗑 حذف الصورة</button>` : ""}
+                <button type="button" class="bad" style="width:auto;padding:4px 10px" data-del-item="${idx}">حذف العنصر</button>
+              </div>
+            </div>
             <input type="text" placeholder="عنوان العنصر (عربي)" value="${it.titleAr || ""}" data-it-field="titleAr" data-it-idx="${idx}" />
             <input type="text" placeholder="Başlık (TR)" value="${it.titleTr || ""}" data-it-field="titleTr" data-it-idx="${idx}" />
             <textarea placeholder="الوصف (عربي/تركي)" data-it-field="descAr" data-it-idx="${idx}">${it.descAr || ""}</textarea>
@@ -648,16 +674,13 @@
         const clean = String(code || "").trim().toUpperCase();
         $("barberMemberInp").value = clean;
         const rec = state.subscribers[clean];
-        $("editSubNameInp").value = rec?.name || "";
-        $("editSubPhoneInp").value = rec?.phone || "";
+        $("editSubNameInp").value = rec?.name || ""; $("editSubPhoneInp").value = rec?.phone || "";
       }
 
       function init() {
         loadLocal();
         const activeMem = getActiveMemberId(); if (activeMem) $("subCodeInp").value = activeMem;
-        render();
-        requestNotifyPermission();
-        startProximityWatch();
+        render(); requestNotifyPermission(); startProximityWatch();
 
         window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; $("installRow").classList.remove("hide"); });
         $("installBtn").onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $("installRow").classList.add("hide"); };
@@ -688,9 +711,13 @@
           const idx = Number(e.target.dataset.itIdx), field = e.target.dataset.itField;
           if (Number.isFinite(idx) && field && draftItems[idx]) { draftItems[idx][field] = e.target.value; if (field === "descAr") draftItems[idx].descTr = e.target.value; }
         });
-        $("galleryEditorList").addEventListener("change", async (e) => {
+        $("galleryEditorList").addEventListener("click", (e) => {
+          const clrImg = e.target.closest("[data-clear-img]")?.dataset.clearImg;
+          if (clrImg !== undefined) { draftItems[Number(clrImg)].img = ""; renderGalleryEditor(); return; }
           const del = e.target.closest("[data-del-item]")?.dataset.delItem;
-          if (del !== undefined) { draftItems.splice(Number(del), 1); renderGalleryEditor(); return; }
+          if (del !== undefined) { draftItems.splice(Number(del), 1); renderGalleryEditor(); }
+        });
+        $("galleryEditorList").addEventListener("change", async (e) => {
           const imgIdx = e.target.dataset.itImg;
           if (imgIdx !== undefined && e.target.files?.[0]) { draftItems[Number(imgIdx)].img = await compressImageFile(e.target.files[0]); renderGalleryEditor(); }
         });
@@ -701,8 +728,7 @@
         };
         $("saveNearMsgBtn").onclick = () => {
           state.welcomeAlert = { ar: $("nearMsgAr").value.trim(), tr: $("nearMsgTr").value.trim() };
-          localStorage.removeItem("kz_welcome_shown_v1");
-          $("cmsMsg").textContent = I18N[lang].saved; pushRemote("cmsMsg");
+          localStorage.removeItem("kz_welcome_shown_v1"); $("cmsMsg").textContent = I18N[lang].saved; pushRemote("cmsMsg");
         };
         $("useMyLocBtn").onclick = () => {
           if (!("geolocation" in navigator)) return;
@@ -720,33 +746,23 @@
         $("subSearchInp").oninput = renderBarberSubscribers;
         $("subRequestsList").onclick = (e) => { const ok = e.target.closest("[data-sub-ok]")?.dataset.subOk, no = e.target.closest("[data-sub-no]")?.dataset.subNo; if (ok) { const i = state.subRequests.findIndex((r) => String(r.id) === ok); if (i > -1) { const r = state.subRequests.splice(i, 1)[0], c = "K-" + Math.floor(1000 + Math.random() * 9000); state.subscribers[c] = { name: r.name, phone: r.phone, active: true, stamps: 0 }; pickSubscriber(c); pushRemote("barberMsg"); } } if (no) { state.subRequests = state.subRequests.filter((r) => String(r.id) !== no); pushRemote("barberMsg"); } };
         $("subscribersList").onclick = (e) => {
-          const delCode = e.target.closest("[data-del-sub]")?.dataset.delSub;
-          if (delCode) {
-            delete state.subscribers[delCode];
-            if ($("barberMemberInp").value.trim().toUpperCase() === delCode) { $("barberMemberInp").value = ""; $("editSubNameInp").value = ""; $("editSubPhoneInp").value = ""; }
-            $("barberLoyaltyMsg").textContent = `تم حذف الاشتراك ${delCode}`;
-            pushRemote("barberMsg");
-            return;
-          }
+          const delCode = e.target.closest("[data-ask-del-sub]")?.dataset.askDelSub;
+          if (delCode) { askDeleteSubscriber(delCode); return; }
           const c = e.target.closest("[data-pick-sub]")?.dataset.pickSub;
           if (c) { pickSubscriber(c); $("barberLoyaltyMsg").textContent = `المحدد: ${c}`; }
         };
-        $("updateSubInfoBtn").onclick = () => {
-          const id = $("barberMemberInp").value.trim().toUpperCase();
-          if (!id || !state.subscribers[id]) { $("barberLoyaltyMsg").textContent = "اختر اشتراكاً أولاً."; return; }
-          state.subscribers[id].name = $("editSubNameInp").value.trim();
-          state.subscribers[id].phone = $("editSubPhoneInp").value.trim();
-          $("barberLoyaltyMsg").textContent = `تم تحديث بيانات ${id}`;
+        $("deleteSubBtn").onclick = () => askDeleteSubscriber($("barberMemberInp").value);
+        $("confirmDeleteNo").onclick = () => { pendingDeleteCode = ""; $("confirmDeleteBox").classList.add("hide"); };
+        $("confirmDeleteYes").onclick = () => {
+          if (!pendingDeleteCode || !state.subscribers[pendingDeleteCode]) return;
+          const delCode = pendingDeleteCode;
+          delete state.subscribers[delCode];
+          pendingDeleteCode = ""; $("confirmDeleteBox").classList.add("hide");
+          if ($("barberMemberInp").value.trim().toUpperCase() === delCode) { $("barberMemberInp").value = ""; $("editSubNameInp").value = ""; $("editSubPhoneInp").value = ""; }
+          $("barberLoyaltyMsg").textContent = `تم حذف الاشتراك ${delCode}`;
           pushRemote("barberMsg");
         };
-        $("deleteSubBtn").onclick = () => {
-          const id = $("barberMemberInp").value.trim().toUpperCase();
-          if (!id || !state.subscribers[id]) return;
-          delete state.subscribers[id];
-          $("barberMemberInp").value = ""; $("editSubNameInp").value = ""; $("editSubPhoneInp").value = "";
-          $("barberLoyaltyMsg").textContent = `تم حذف الاشتراك ${id}`;
-          pushRemote("barberMsg");
-        };
+        $("updateSubInfoBtn").onclick = () => { const id = $("barberMemberInp").value.trim().toUpperCase(); if (!id || !state.subscribers[id]) { $("barberLoyaltyMsg").textContent = "اختر اشتراكاً أولاً."; return; } state.subscribers[id].name = $("editSubNameInp").value.trim(); state.subscribers[id].phone = $("editSubPhoneInp").value.trim(); $("barberLoyaltyMsg").textContent = `تم تحديث بيانات ${id}`; pushRemote("barberMsg"); };
         $("toggleSubBtn").onclick = () => { const id = $("barberMemberInp").value.trim().toUpperCase(); if (!id) return; const r = state.subscribers[id] || { name: "", phone: "", active: false, stamps: 0 }; r.active = !r.active; state.subscribers[id] = r; pushRemote("barberMsg"); };
         $("addStampBtn").onclick = () => { const id = $("barberMemberInp").value.trim().toUpperCase(); if (!state.subscribers[id]?.active) return; state.subscribers[id].stamps = Math.min(FREE_AFTER, Number(state.subscribers[id].stamps || 0) + 1); beep("req"); pushRemote("barberMsg"); };
         $("resetStampBtn").onclick = () => { const id = $("barberMemberInp").value.trim().toUpperCase(); if (state.subscribers[id]) { state.subscribers[id].stamps = 0; pushRemote("barberMsg"); } };
