@@ -1,4 +1,4 @@
-const CACHE_NAME = "karizma-pwa-v2";
+const CACHE_NAME = "karizma-pwa-v5";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
